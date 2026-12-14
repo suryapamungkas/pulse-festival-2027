@@ -1,0 +1,41 @@
+{
+  "name": "pulse-festival-2027",
+  "version": "1.0.0",
+  "description": "PULSE Festival 2027 — Full-stack nocturnal neon-brutalist concert festival platform with 2D/3D seat map, atomic Redis/Postgres seat locking, real-time Socket.IO, Midtrans Sandbox, and HMAC-SHA256 QR ticketing.",
+  "author": "Nur Hidayat Surya Pamungkas",
+  "license": "MIT",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev --concurrency=15",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json,css}\"",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @pulse/api prisma:migrate",
+    "db:seed": "pnpm --filter @pulse/api prisma:seed",
+    "test:concurrency": "pnpm --filter @pulse/api test:concurrency",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
+    "prettier": "^3.5.3",
+    "turbo": "^2.4.4",
+    "typescript": "^5.8.2"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "prettier --write"
+    ],
+    "*.{json,md,css}": [
+      "prettier --write"
+    ]
+  }
+}

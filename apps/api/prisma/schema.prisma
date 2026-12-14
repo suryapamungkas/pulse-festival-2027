@@ -1,0 +1,201 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  STAFF
+  ADMIN
+}
+
+enum SeatStatus {
+  AVAILABLE
+  SOLD
+  BLOCKED
+}
+
+enum BookingStatus {
+  PENDING
+  PAID
+  EXPIRED
+  CANCELLED
+  FAILED
+}
+
+enum PaymentStatus {
+  PENDING
+  SETTLEMENT
+  DENIED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          Role           @default(USER)
+  createdAt     DateTime       @default(now())
+  bookings      Booking[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  familyId  String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Event {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  title       String
+  venue       String
+  startAt     DateTime
+  endAt       DateTime
+  description String
+  bannerUrl   String?
+  published   Boolean        @default(false)
+  sections    Section[]
+  bookings    Booking[]
+  artists     Artist[]
+  schedules   ScheduleSlot[]
+  faqs        FaqItem[]
+}
+
+model Artist {
+  id          String @id @default(cuid())
+  eventId     String
+  name        String
+  genre       String
+  stage       String
+  day         Int
+  timeSlot    String
+  imageUrl    String
+  accentColor String
+  bio         String
+  order       Int    @default(0)
+  event       Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model ScheduleSlot {
+  id         String  @id @default(cuid())
+  eventId    String
+  day        Int
+  dateLabel  String
+  startTime  String
+  endTime    String
+  stage      String
+  artistName String
+  genre      String
+  highlight  Boolean @default(false)
+  event      Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, day])
+}
+
+model FaqItem {
+  id       String @id @default(cuid())
+  eventId  String
+  question String
+  answer   String
+  order    Int    @default(0)
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model Section {
+  id      String      @id @default(cuid())
+  eventId String
+  name    String
+  price   Int
+  color   String
+  event   Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  seats   EventSeat[]
+
+  @@index([eventId])
+}
+
+model EventSeat {
+  id           String        @id @default(cuid())
+  sectionId    String
+  row          String
+  number       Int
+  x            Float
+  y            Float
+  status       SeatStatus    @default(AVAILABLE)
+  section      Section       @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
+
+  @@unique([sectionId, row, number])
+}
+
+model Booking {
+  id        String        @id @default(cuid())
+  userId    String
+  eventId   String
+  status    BookingStatus @default(PENDING)
+  total     Int
+  expiresAt DateTime
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id])
+  event     Event         @relation(fields: [eventId], references: [id])
+  seats     BookingSeat[]
+  payment   Payment?
+
+  @@index([userId])
+  @@index([status, expiresAt])
+}
+
+model BookingSeat {
+  id          String    @id @default(cuid())
+  bookingId   String
+  eventSeatId String
+  priceAtBook Int
+  isActive    Boolean   @default(true)
+  booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  eventSeat   EventSeat @relation(fields: [eventSeatId], references: [id])
+  ticket      Ticket?
+
+  @@index([bookingId])
+  @@index([eventSeatId])
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  bookingId       String        @unique
+  midtransOrderId String        @unique
+  idempotencyKey  String?       @unique
+  status          PaymentStatus @default(PENDING)
+  grossAmount     Int
+  rawPayload      Json?
+  needsReview     Boolean       @default(false)
+  paidAt          DateTime?
+  booking         Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model Ticket {
+  id            String      @id @default(cuid())
+  bookingSeatId String      @unique
+  checkedInAt   DateTime?
+  checkedInBy   String?
+  bookingSeat   BookingSeat @relation(fields: [bookingSeatId], references: [id], onDelete: Cascade)
+}

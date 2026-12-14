@@ -1,0 +1,288 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-accent-lime: var(--accent-lime);
+  --color-accent-violet: var(--accent-violet);
+  --color-accent-pink: var(--accent-pink);
+  --color-accent-cyan: var(--accent-cyan);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-fg-on-accent: var(--fg-on-accent);
+  --color-seat-available: var(--seat-available);
+  --color-seat-selected: var(--seat-selected);
+  --color-seat-held: var(--seat-held);
+  --color-seat-sold: var(--seat-sold);
+  --font-display: var(--font-display-family);
+  --font-sans: var(--font-body-family);
+  --font-mono: var(--font-mono-family);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body-family);
+    color-scheme: dark;
+    scroll-behavior: auto;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    min-height: 100dvh;
+    overflow-x: clip;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--accent-lime);
+    color: var(--fg-on-accent);
+  }
+
+  /* High-contrast keyboard focus ring (modern-web-guidance accessibility) */
+  :where(a:any-link, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-lime);
+    outline-offset: 3px;
+  }
+}
+
+/* Visually hidden utility that reveals on focus (skip links) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Native <dialog> top-layer scroll containment (modern-web-guidance dialog) */
+dialog.pulse-dialog {
+  margin: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--fg);
+  max-width: min(92vw, 36rem);
+  width: 100%;
+  max-height: 90dvh;
+  overflow: visible;
+}
+
+dialog.pulse-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.pulse-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.pulse-dialog::backdrop {
+  background: var(--backdrop-scrim);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.pulse-dialog-fullscreen {
+  max-width: 100vw;
+  max-height: 100dvh;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: var(--fg);
+  color: var(--fg-on-accent);
+}
+
+dialog.pulse-dialog-fullscreen[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+dialog.pulse-dialog-fullscreen:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.pulse-dialog-fullscreen::backdrop {
+  background: var(--fg);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Post-interaction form validation (modern-web-guidance validate-input-after-interaction) */
+.pulse-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--danger);
+}
+
+.pulse-input:is(:user-valid, .user-valid-fallback) {
+  border-color: var(--success);
+}
+
+/* Brutalist subtle nocturnal grain overlay */
+.pulse-grain {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  opacity: 0.045;
+  background-image: radial-gradient(var(--fg) 0.5px, transparent 0.5px);
+  background-size: 4px 4px;
+}
+
+/* Brutalist hairline grid background */
+.pulse-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(245, 245, 247, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 245, 247, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Static CSS hero fallback gradient (A01 fallback / reduced motion / low-end device) */
+.pulse-hero-fallback {
+  background:
+    radial-gradient(circle at 20% 25%, var(--glow-violet), transparent 48%),
+    radial-gradient(circle at 80% 30%, var(--glow-pink), transparent 44%),
+    radial-gradient(circle at 52% 85%, var(--glow-lime), transparent 45%), var(--bg);
+}
+
+/* Accordion smooth height via grid-template-rows (AGENTS.md 7.1: NO height animation) */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.accordion-panel-inner {
+  overflow: hidden;
+}
+
+/* Clip-path artist reveal (A05) */
+.clip-reveal {
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.clip-reveal[data-visible="true"] {
+  clip-path: inset(0 0 0 0);
+}
+
+/* 3D ticket card flip + holographic shimmer (A11) */
+.ticket-scene {
+  perspective: 1200px;
+  contain: layout style;
+}
+
+.ticket-flipper {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ticket-flipper[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.ticket-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.ticket-face-back {
+  transform: rotateY(180deg);
+}
+
+.holo-shimmer {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(198, 255, 61, 0.14) 38%,
+    rgba(124, 58, 237, 0.18) 50%,
+    rgba(255, 46, 147, 0.14) 62%,
+    transparent 80%
+  );
+  background-size: 240% 240%;
+  animation: holoShift 6s ease-in-out infinite;
+}
+
+@keyframes holoShift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Infinite marquee for About section */
+@keyframes marqueeSlide {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.pulse-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeSlide 28s linear infinite;
+}
+
+.pulse-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Below-the-fold containment optimization (modern-web-guidance performance) */
+.defer-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+}
+
+/* 3D Arena offscreen background processing containment (modern-web-guidance efficient-background-processing) */
+.arena-3d-container {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 520px;
+}
+
+/* Strict reduced-motion compliance (AGENTS.md 6.4) */
+@media (prefers-reduced-motion: reduce) {
+  .accordion-panel {
+    transition: none;
+  }
+  .clip-reveal {
+    clip-path: inset(0 0 0 0);
+    transition: opacity 0.15s ease;
+  }
+  .ticket-flipper {
+    transition: transform 0.15s ease;
+  }
+  .holo-shimmer {
+    animation: none;
+    background: none;
+  }
+  .pulse-marquee-track {
+    animation: none;
+  }
+}

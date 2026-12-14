@@ -1,0 +1,12 @@
+{
+  "name": "@pulse/config",
+  "version": "1.0.0",
+  "author": "Nur Hidayat Surya Pamungkas",
+  "license": "MIT",
+  "private": true,
+  "files": [
+    "tsconfig.base.json",
+    "tsconfig.nestjs.json",
+    "tsconfig.nextjs.json"
+  ]
+}
