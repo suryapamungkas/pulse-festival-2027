@@ -25,8 +25,16 @@ const jetbrainsMono = localFont({
   display: "swap",
 });
 
+const resolvedAppUrl =
+  process.env.APP_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(resolvedAppUrl),
   authors: [{ name: "Nur Hidayat Surya Pamungkas" }],
   creator: "Nur Hidayat Surya Pamungkas",
   title: {

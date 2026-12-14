@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
-import type { EventDetail, EventSeatsSnapshot } from "@pulse/shared";
-import { apiFetch } from "@/lib/api-client";
+import { fetchEventSeatsData } from "@/lib/public-data";
 import { SeatMapExperience } from "@/components/seatmap/SeatMapExperience";
 
 export const dynamic = "force-dynamic";
@@ -12,20 +11,16 @@ interface PageProps {
 
 export default async function EventSeatsPage({ params, searchParams }: PageProps) {
   const [{ slug }, { section }] = await Promise.all([params, searchParams]);
-
-  let snapshot: EventSeatsSnapshot;
-  try {
-    const event = await apiFetch<EventDetail>(`/events/${slug}`, {
-      server: true,
-      cache: "no-store",
-    });
-    snapshot = await apiFetch<EventSeatsSnapshot>(`/events/${event.id}/seats`, {
-      server: true,
-      cache: "no-store",
-    });
-  } catch {
+  const result = await fetchEventSeatsData(slug);
+  if (!result) {
     notFound();
   }
 
-  return <SeatMapExperience initialSnapshot={snapshot} initialSectionId={section ?? null} />;
+  return (
+    <SeatMapExperience
+      initialSnapshot={result.snapshot}
+      initialSectionId={section ?? null}
+      showcaseMode={result.showcaseMode}
+    />
+  );
 }

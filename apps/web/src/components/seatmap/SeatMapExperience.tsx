@@ -52,12 +52,17 @@ const SeatMap3D = dynamic(() => import("./SeatMap3D").then((mod) => mod.SeatMap3
 interface SeatMapExperienceProps {
   initialSnapshot: EventSeatsSnapshot;
   initialSectionId: string | null;
+  showcaseMode?: boolean;
 }
 
 // Two-tier interactive Seat Map (AGENTS.md 7.3):
 // Level 1: Section polygon arena map -> click to zoom into Level 2
 // Level 2: 2,040-seat 60fps Canvas + Spring selection chips (A08) + real-time Socket.IO sync
-export function SeatMapExperience({ initialSnapshot, initialSectionId }: SeatMapExperienceProps) {
+export function SeatMapExperience({
+  initialSnapshot,
+  initialSectionId,
+  showcaseMode = false,
+}: SeatMapExperienceProps) {
   const router = useRouter();
   const initialSectionParam = initialSectionId;
 
@@ -116,9 +121,9 @@ export function SeatMapExperience({ initialSnapshot, initialSectionId }: SeatMap
     [pushToast],
   );
 
-  // Real-time Socket.IO sync + 5s polling fallback (AGENTS.md 12.4 & 10.7)
+  // Real-time Socket.IO sync + 5s polling fallback (AGENTS.md 12.4 & 10.7); disabled in offline Showcase mode
   useSeatSocket({
-    eventId: initialSnapshot.eventId,
+    eventId: showcaseMode ? null : initialSnapshot.eventId,
     onConnectionChange: setConnectionStatus,
     onStatusBatch: (updates) => {
       const evicted = applyStatusBatch(updates);
@@ -213,6 +218,16 @@ export function SeatMapExperience({ initialSnapshot, initialSectionId }: SeatMap
   const handleProceedToCheckout = async () => {
     if (selectedSeatIds.length === 0) return;
 
+    if (showcaseMode) {
+      pushToast({
+        variant: "info",
+        title: "Mode Showcase Aktif",
+        description:
+          "Pilihan kursi 2D, Arena 3D, dan POV kursi bebas dicoba. Hubungkan backend API (Railway/Render) untuk mengunci kursi & checkout Midtrans.",
+      });
+      return;
+    }
+
     if (!user) {
       pushToast({
         variant: "info",
@@ -291,27 +306,31 @@ export function SeatMapExperience({ initialSnapshot, initialSectionId }: SeatMap
             <div
               role="status"
               className={`inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider ${
-                connectionStatus === "connected"
-                  ? "border-success/40 bg-success/10 text-success"
-                  : connectionStatus === "polling"
-                    ? "border-warning/40 bg-warning/10 text-warning"
-                    : "border-border bg-surface text-fg-muted"
+                showcaseMode
+                  ? "border-accent-violet/50 bg-accent-violet/10 text-accent-violet"
+                  : connectionStatus === "connected"
+                    ? "border-success/40 bg-success/10 text-success"
+                    : connectionStatus === "polling"
+                      ? "border-warning/40 bg-warning/10 text-warning"
+                      : "border-border bg-surface text-fg-muted"
               }`}
             >
-              {connectionStatus === "polling" ? (
+              {!showcaseMode && connectionStatus === "polling" ? (
                 <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
                 <Radio
-                  className={`h-3.5 w-3.5 ${connectionStatus === "connected" ? "animate-pulse" : ""}`}
+                  className={`h-3.5 w-3.5 ${!showcaseMode && connectionStatus === "connected" ? "animate-pulse" : ""}`}
                   aria-hidden="true"
                 />
               )}
               <span>
-                {connectionStatus === "connected"
-                  ? "LIVE REAL-TIME"
-                  : connectionStatus === "polling"
-                    ? "MODE POLLING 5 DTK"
-                    : "MENYAMBUNG..."}
+                {showcaseMode
+                  ? "MODE SHOWCASE"
+                  : connectionStatus === "connected"
+                    ? "LIVE REAL-TIME"
+                    : connectionStatus === "polling"
+                      ? "MODE POLLING 5 DTK"
+                      : "MENYAMBUNG..."}
               </span>
             </div>
 

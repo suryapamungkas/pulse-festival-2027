@@ -2,7 +2,29 @@
 
 import { create } from "zustand";
 import type { AuthSessionResponse, LoginInput, RegisterInput, UserProfile } from "@pulse/shared";
-import { apiFetch, setInMemoryAccessToken } from "@/lib/api-client";
+import { apiFetch, PUBLIC_API_URL, setInMemoryAccessToken } from "@/lib/api-client";
+
+function isUnconfiguredProductionApiInBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const pageHost = window.location.hostname;
+  const isLocalPage = pageHost === "localhost" || pageHost === "127.0.0.1";
+  if (isLocalPage) return false;
+  try {
+    const apiHost = new URL(PUBLIC_API_URL).hostname;
+    return apiHost === "localhost" || apiHost === "127.0.0.1";
+  } catch {
+    return true;
+  }
+}
+
+function isSameHostnameApiInBrowser(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return new URL(PUBLIC_API_URL).hostname === window.location.hostname;
+  } catch {
+    return false;
+  }
+}
 
 interface AuthState {
   user: UserProfile | null;
@@ -33,7 +55,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   bootstrap: async () => {
     if (get().initialized) return;
-    if (typeof document !== "undefined" && !document.cookie.includes("pulse_csrf=")) {
+    if (isUnconfiguredProductionApiInBrowser()) {
+      setInMemoryAccessToken(null);
+      set({ user: null, accessToken: null, initialized: true, loading: false });
+      return;
+    }
+    if (
+      typeof document !== "undefined" &&
+      isSameHostnameApiInBrowser() &&
+      !document.cookie.includes("pulse_csrf=")
+    ) {
       setInMemoryAccessToken(null);
       set({ user: null, accessToken: null, initialized: true, loading: false });
       return;

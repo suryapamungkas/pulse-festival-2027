@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { API_PREFIX } from "@pulse/shared";
 import { AppModule } from "./app.module";
-import { getEnv } from "./infra/env";
+import { getEnv, resolveAllowedOrigins } from "./infra/env";
 import { logger } from "./infra/logger";
 
 async function bootstrap() {
@@ -15,6 +15,12 @@ async function bootstrap() {
     logger: ["error", "warn"],
   });
 
+  // Trust HTTPS reverse proxy headers on Railway / Render / Fly.io
+  const httpServer = app.getHttpAdapter().getInstance() as {
+    set?: (setting: string, val: unknown) => void;
+  };
+  httpServer.set?.("trust proxy", 1);
+
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -22,13 +28,14 @@ async function bootstrap() {
   );
   app.use(cookieParser());
 
-  const allowedOrigins = [env.APP_URL, "http://127.0.0.1:3000"];
+  const allowedOrigins = resolveAllowedOrigins(env);
   app.enableCors({
     origin: (
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      const normalized = origin?.replace(/\/+$/, "");
+      if (!normalized || allowedOrigins.includes(normalized)) {
         callback(null, true);
       } else {
         callback(new Error(`Origin ${origin} not allowed by CORS`));
@@ -47,8 +54,11 @@ async function bootstrap() {
 
   app.setGlobalPrefix(API_PREFIX.replace(/^\//, ""));
 
-  await app.listen(env.PORT);
-  logger.info({ port: env.PORT, prefix: API_PREFIX }, "PULSE Festival API listening");
+  await app.listen(env.PORT, "0.0.0.0");
+  logger.info(
+    { port: env.PORT, prefix: API_PREFIX, allowedOrigins },
+    "PULSE Festival API listening",
+  );
 }
 
 void bootstrap();

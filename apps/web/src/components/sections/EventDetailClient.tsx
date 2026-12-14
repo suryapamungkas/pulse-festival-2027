@@ -18,17 +18,18 @@ import { duration, ease } from "@/lib/motion-tokens";
 
 interface EventDetailClientProps {
   event: EventDetail;
+  showcaseMode?: boolean;
 }
 
-export function EventDetailClient({ event }: EventDetailClientProps) {
+export function EventDetailClient({ event, showcaseMode = false }: EventDetailClientProps) {
   const [sections, setSections] = React.useState<SectionSummary[]>(event.sections);
   const [liveStatus, setLiveStatus] = React.useState<"connected" | "reconnecting" | "polling">(
     "reconnecting",
   );
 
-  // Real-time quota updates without refresh (AGENTS.md 7.2 AC)
+  // Real-time quota updates without refresh (AGENTS.md 7.2 AC); disabled in offline Showcase mode
   useSeatSocket({
-    eventId: event.id,
+    eventId: showcaseMode ? null : event.id,
     onConnectionChange: setLiveStatus,
     onQuotaUpdated: (payload) => {
       setSections((prev) =>
@@ -62,15 +63,23 @@ export function EventDetailClient({ event }: EventDetailClientProps) {
         </div>
 
         <div className="relative z-10 mx-auto -mt-32 max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
-          <div className="inline-flex items-center gap-2 border border-accent-lime/50 bg-bg/90 px-3 py-1.5 font-mono text-[11px] uppercase tracking-widest text-accent-lime backdrop-blur-sm">
+          <div
+            className={`inline-flex items-center gap-2 border bg-bg/90 px-3 py-1.5 font-mono text-[11px] uppercase tracking-widest backdrop-blur-sm ${
+              showcaseMode
+                ? "border-accent-violet/60 text-accent-violet"
+                : "border-accent-lime/50 text-accent-lime"
+            }`}
+          >
             <Radio
-              className={`h-3.5 w-3.5 ${liveStatus === "connected" ? "animate-pulse" : ""}`}
+              className={`h-3.5 w-3.5 ${!showcaseMode && liveStatus === "connected" ? "animate-pulse" : ""}`}
               aria-hidden="true"
             />
             <span>
-              {liveStatus === "connected"
-                ? "KUOTA REAL-TIME AKTIF"
-                : "MENYAMBUNGKAN PEMBARUAN KUOTA..."}
+              {showcaseMode
+                ? "MODE SHOWCASE · KUOTA STATIS"
+                : liveStatus === "connected"
+                  ? "KUOTA REAL-TIME AKTIF"
+                  : "MENYAMBUNGKAN PEMBARUAN KUOTA..."}
             </span>
           </div>
 

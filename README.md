@@ -112,6 +112,28 @@ pnpm dev
 
 ---
 
+## Production Deployment (Vercel + Railway / Render)
+
+Because this monorepo contains a persistent NestJS + Socket.IO + BullMQ backend (`apps/api`) alongside a Next.js App Router frontend (`apps/web`), deploy them as two connected services:
+
+### 1. Front End on Vercel (`apps/web`)
+
+1. Import the GitHub repository on Vercel and select **Root Directory: `apps/web`** (`apps/web/vercel.json` builds `@pulse/shared` before `@pulse/web` automatically).
+2. **Instant Showcase Mode:** Even before the backend API is deployed, `apps/web` safely degrades to an interactive read-only **Showcase Mode** (Landing Page, Event Detail, 2D 2,040-seat Canvas, and 3D Arena + First-Person POV) instead of throwing SSR errors.
+3. **Connect Live Backend:** Once `apps/api` is live, set these Environment Variables on Vercel and redeploy:
+   - `APP_URL=https://pulse-festival-2027.vercel.app`
+   - `API_URL=https://<your-api-domain>`
+   - `NEXT_PUBLIC_API_URL=https://<your-api-domain>`
+   - `NEXT_PUBLIC_SOCKET_URL=https://<your-api-domain>`
+   - `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY=<your-midtrans-sandbox-client-key>`
+
+### 2. Back End on Railway or Render (`apps/api`)
+
+- **Railway:** Create a project from this GitHub repo (uses [`railway.json`](./railway.json) + [`apps/api/Dockerfile`](./apps/api/Dockerfile)), add **PostgreSQL** and **Redis** services, link `DATABASE_URL` and `REDIS_URL`, set `NODE_ENV=production`, `APP_URL`, `API_URL`, `RUN_SEED_ON_BOOT=true`, plus 32+ character secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `QR_SIGNING_SECRET`) and Midtrans Sandbox keys.
+- **Render Blueprint:** Connect this repo as a **Blueprint** using [`render.yaml`](./render.yaml) — provisions PostgreSQL, Redis, and the Docker API service with `/api/v1/health` healthchecks automatically.
+
+---
+
 ## Verification & Concurrency Tests
 
 ```bash

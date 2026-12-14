@@ -1,0 +1,63 @@
+services:
+  - type: web
+    name: pulse-festival-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: APP_URL
+        value: https://pulse-festival-2027.vercel.app
+      - key: API_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://pulse-festival-2027.vercel.app
+      - key: COOKIE_SAME_SITE
+        value: none
+      - key: RUN_SEED_ON_BOOT
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pulse-festival-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: pulse-festival-redis
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: QR_SIGNING_SECRET
+        generateValue: true
+      - key: ACCESS_TOKEN_TTL
+        value: 15m
+      - key: REFRESH_TOKEN_TTL
+        value: 30d
+      - key: HOLD_TTL_SECONDS
+        value: "600"
+      - key: MAX_SEATS_PER_BOOKING
+        value: "6"
+      - key: MIDTRANS_SERVER_KEY
+        value: SB-Mid-server-sandbox-demo
+      - key: MIDTRANS_CLIENT_KEY
+        value: SB-Mid-client-sandbox-demo
+      - key: MIDTRANS_IS_PRODUCTION
+        value: "false"
+
+  - type: redis
+    name: pulse-festival-redis
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: pulse-festival-db
+    databaseName: pulse
+    user: pulse
+    plan: free

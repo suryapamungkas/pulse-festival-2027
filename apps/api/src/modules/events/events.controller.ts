@@ -1,10 +1,32 @@
-import { Controller, Get, Param, Query } from "@nestjs/common";
+import { Controller, Get, Param, Query, ServiceUnavailableException } from "@nestjs/common";
 import { Public } from "@/common/auth.decorators";
+import { PrismaService } from "@/infra/prisma.service";
+import { RedisService } from "@/infra/redis.service";
 import { EventsService } from "./events.service";
 
 @Controller()
 export class EventsController {
-  constructor(private readonly eventsService: EventsService) {}
+  constructor(
+    private readonly eventsService: EventsService,
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
+
+  @Public()
+  @Get("health")
+  async getHealth() {
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch {
+      throw new ServiceUnavailableException("Database connection unavailable");
+    }
+    return {
+      status: "ok",
+      database: "up",
+      redisDegraded: this.redis.isDegraded(),
+      timestamp: new Date().toISOString(),
+    };
+  }
 
   @Public()
   @Get("server-time")

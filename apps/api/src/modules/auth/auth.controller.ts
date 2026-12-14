@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from "@pulse/shared";
 import { CurrentUser, Public, type AuthenticatedUser } from "@/common/auth.decorators";
 import { ZodValidationPipe } from "@/common/zod-validation.pipe";
-import { getEnv } from "@/infra/env";
+import { getEnv, resolveCookieSameSite } from "@/infra/env";
 import { AuthService, CSRF_COOKIE_NAME, REFRESH_COOKIE_NAME } from "./auth.service";
 
 @Controller()
@@ -16,26 +16,31 @@ export class AuthController {
     csrfToken: string,
     maxAgeMs: number,
   ): void {
-    const isProd = getEnv().NODE_ENV === "production";
+    const env = getEnv();
+    const sameSite = resolveCookieSameSite(env);
+    const secure = env.NODE_ENV === "production" || sameSite === "none";
     res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
       httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
+      secure,
+      sameSite,
       path: "/",
       maxAge: maxAgeMs,
     });
     res.cookie(CSRF_COOKIE_NAME, csrfToken, {
       httpOnly: false,
-      secure: isProd,
-      sameSite: "lax",
+      secure,
+      sameSite,
       path: "/",
       maxAge: maxAgeMs,
     });
   }
 
   private clearAuthCookies(res: Response): void {
-    res.clearCookie(REFRESH_COOKIE_NAME, { path: "/" });
-    res.clearCookie(CSRF_COOKIE_NAME, { path: "/" });
+    const env = getEnv();
+    const sameSite = resolveCookieSameSite(env);
+    const secure = env.NODE_ENV === "production" || sameSite === "none";
+    res.clearCookie(REFRESH_COOKIE_NAME, { path: "/", sameSite, secure });
+    res.clearCookie(CSRF_COOKIE_NAME, { path: "/", sameSite, secure });
   }
 
   @Public()

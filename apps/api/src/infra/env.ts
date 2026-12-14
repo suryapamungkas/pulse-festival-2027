@@ -22,11 +22,50 @@ const envSchema = z.object({
     .default("false"),
   QR_SIGNING_SECRET: z.string().min(16),
   QR_SIGNING_SECRET_PREVIOUS: z.string().optional(),
+  CORS_ORIGINS: z.string().optional(),
+  COOKIE_SAME_SITE: z.enum(["lax", "none"]).optional(),
   DISABLE_RATE_LIMIT: z
     .string()
     .optional()
     .transform((v) => v === "true"),
 });
+
+function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, "");
+}
+
+export function resolveAllowedOrigins(
+  env: Pick<AppEnv, "APP_URL" | "CORS_ORIGINS" | "NODE_ENV">,
+): string[] {
+  const origins = new Set<string>([normalizeOrigin(env.APP_URL)]);
+  if (env.CORS_ORIGINS) {
+    for (const raw of env.CORS_ORIGINS.split(",")) {
+      const cleaned = normalizeOrigin(raw);
+      if (cleaned) origins.add(cleaned);
+    }
+  }
+  if (env.NODE_ENV !== "production") {
+    origins.add("http://localhost:3000");
+    origins.add("http://127.0.0.1:3000");
+  }
+  return Array.from(origins);
+}
+
+export function resolveCookieSameSite(
+  env: Pick<AppEnv, "NODE_ENV" | "APP_URL" | "API_URL" | "COOKIE_SAME_SITE">,
+): "lax" | "none" {
+  if (env.COOKIE_SAME_SITE) {
+    return env.COOKIE_SAME_SITE;
+  }
+  if (env.NODE_ENV !== "production") {
+    return "lax";
+  }
+  try {
+    return new URL(env.APP_URL).hostname !== new URL(env.API_URL).hostname ? "none" : "lax";
+  } catch {
+    return "lax";
+  }
+}
 
 export type AppEnv = z.infer<typeof envSchema>;
 
