@@ -44,19 +44,11 @@ export class EventsService {
     return held;
   }
 
-  private async computeSectionsSummary(eventId: string): Promise<SectionSummary[]> {
-    const [sections, seats, heldSet] = await Promise.all([
-      this.prisma.section.findMany({
-        where: { eventId },
-        orderBy: { price: "desc" },
-      }),
-      this.prisma.eventSeat.findMany({
-        where: { section: { eventId } },
-        select: { id: true, sectionId: true, status: true },
-      }),
-      this.getHeldSeatIds(eventId),
-    ]);
-
+  private aggregateSections(
+    sections: Array<{ id: string; eventId: string; name: string; price: number; color: string }>,
+    seats: Array<{ id: string; sectionId: string; status: SeatStatus }>,
+    heldSet: Set<string>,
+  ): SectionSummary[] {
     const stats = new Map<
       string,
       { total: number; available: number; held: number; sold: number }
@@ -94,41 +86,78 @@ export class EventsService {
     });
   }
 
+  private buildEventSummary(
+    event: {
+      id: string;
+      slug: string;
+      title: string;
+      venue: string;
+      startAt: Date;
+      endAt: Date;
+      description: string;
+      bannerUrl: string | null;
+      published: boolean;
+    },
+    sections: SectionSummary[],
+  ): EventSummary {
+    let minPrice = sections.length > 0 ? Infinity : 0;
+    let maxPrice = 0;
+    let totalSeats = 0;
+    let remainingSeats = 0;
+
+    for (const sec of sections) {
+      if (sec.price < minPrice) minPrice = sec.price;
+      if (sec.price > maxPrice) maxPrice = sec.price;
+      totalSeats += sec.totalSeats;
+      remainingSeats += sec.availableSeats;
+    }
+
+    return {
+      id: event.id,
+      slug: event.slug,
+      title: event.title,
+      venue: event.venue,
+      startAt: event.startAt.toISOString(),
+      endAt: event.endAt.toISOString(),
+      description: event.description,
+      bannerUrl: event.bannerUrl,
+      published: event.published,
+      minPrice,
+      maxPrice,
+      totalSeats,
+      remainingSeats,
+      sections,
+    };
+  }
+
+  private async computeSectionsSummary(eventId: string): Promise<SectionSummary[]> {
+    const [sections, seats, heldSet] = await Promise.all([
+      this.prisma.section.findMany({
+        where: { eventId },
+        orderBy: { price: "desc" },
+      }),
+      this.prisma.eventSeat.findMany({
+        where: { section: { eventId } },
+        select: { id: true, sectionId: true, status: true },
+      }),
+      this.getHeldSeatIds(eventId),
+    ]);
+
+    return this.aggregateSections(sections, seats, heldSet);
+  }
+
   async listPublishedEvents(): Promise<EventSummary[]> {
     const events = await this.prisma.event.findMany({
       where: { published: true },
       orderBy: { startAt: "asc" },
     });
 
-    const summaries = await Promise.all(
+    return Promise.all(
       events.map(async (event) => {
         const sections = await this.computeSectionsSummary(event.id);
-        const prices = sections.map((s) => s.price);
-        const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
-        const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
-        const totalSeats = sections.reduce((acc, s) => acc + s.totalSeats, 0);
-        const remainingSeats = sections.reduce((acc, s) => acc + s.availableSeats, 0);
-
-        return {
-          id: event.id,
-          slug: event.slug,
-          title: event.title,
-          venue: event.venue,
-          startAt: event.startAt.toISOString(),
-          endAt: event.endAt.toISOString(),
-          description: event.description,
-          bannerUrl: event.bannerUrl,
-          published: event.published,
-          minPrice,
-          maxPrice,
-          totalSeats,
-          remainingSeats,
-          sections,
-        };
+        return this.buildEventSummary(event, sections);
       }),
     );
-
-    return summaries;
   }
 
   async getEventBySlug(slug: string): Promise<EventDetail> {
@@ -146,27 +175,9 @@ export class EventsService {
     }
 
     const sections = await this.computeSectionsSummary(event.id);
-    const prices = sections.map((s) => s.price);
-    const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
-    const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
-    const totalSeats = sections.reduce((acc, s) => acc + s.totalSeats, 0);
-    const remainingSeats = sections.reduce((acc, s) => acc + s.availableSeats, 0);
 
     return {
-      id: event.id,
-      slug: event.slug,
-      title: event.title,
-      venue: event.venue,
-      startAt: event.startAt.toISOString(),
-      endAt: event.endAt.toISOString(),
-      description: event.description,
-      bannerUrl: event.bannerUrl,
-      published: event.published,
-      minPrice,
-      maxPrice,
-      totalSeats,
-      remainingSeats,
-      sections,
+      ...this.buildEventSummary(event, sections),
       artists: event.artists,
       schedules: event.schedules,
       faqs: event.faqs,
@@ -181,22 +192,28 @@ export class EventsService {
       throw new ApiException(ERROR_CODES.NOT_FOUND, HttpStatus.NOT_FOUND, "Event tidak ditemukan.");
     }
 
-    const [sections, rawSeats, heldSet] = await Promise.all([
-      this.computeSectionsSummary(event.id),
+    // Single DB/Redis pass for section summaries and seats (avoids duplicate 2,040-seat query + Redis SCAN)
+    const [sectionRows, rawSeats, heldSet] = await Promise.all([
+      this.prisma.section.findMany({
+        where: { eventId: event.id },
+        orderBy: { price: "desc" },
+      }),
       this.prisma.eventSeat.findMany({
-        where: {
-          section: { eventId: event.id },
-          ...(sectionId ? { sectionId } : {}),
-        },
-        include: {
-          section: { select: { name: true, color: true, price: true } },
-        },
+        where: { section: { eventId: event.id } },
         orderBy: [{ sectionId: "asc" }, { row: "asc" }, { number: "asc" }],
       }),
       this.getHeldSeatIds(event.id),
     ]);
 
-    const seats: SeatMapItem[] = rawSeats.map((seat) => {
+    const sectionById = new Map(sectionRows.map((s) => [s.id, s]));
+    const sections = this.aggregateSections(sectionRows, rawSeats, heldSet);
+
+    const filteredSeats = sectionId
+      ? rawSeats.filter((seat) => seat.sectionId === sectionId)
+      : rawSeats;
+
+    const seats: SeatMapItem[] = filteredSeats.map((seat) => {
+      const sec = sectionById.get(seat.sectionId);
       let status: SeatDisplayStatus = SEAT_STATUS.AVAILABLE;
       if (seat.status === SeatStatus.SOLD) status = SEAT_STATUS.SOLD;
       else if (seat.status === SeatStatus.BLOCKED) status = SEAT_STATUS.BLOCKED;
@@ -205,9 +222,9 @@ export class EventsService {
       return {
         id: seat.id,
         sectionId: seat.sectionId,
-        sectionName: seat.section.name,
-        sectionColor: seat.section.color,
-        price: seat.section.price,
+        sectionName: sec?.name ?? "",
+        sectionColor: sec?.color ?? "",
+        price: sec?.price ?? 0,
         row: seat.row,
         number: seat.number,
         x: seat.x,

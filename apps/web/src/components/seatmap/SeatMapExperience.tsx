@@ -4,22 +4,10 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Box,
-  Eye,
-  Grid2x2,
-  Layers,
-  Radio,
-  Ticket,
-  Trash2,
-  WifiOff,
-} from "lucide-react";
+import { motion } from "motion/react";
+import { ArrowLeft, Box, Grid2x2, Layers, Radio, WifiOff } from "lucide-react";
 import {
   calculateSeatsTotal,
-  formatRupiah,
   MAX_SEATS_PER_BOOKING,
   SEAT_STATUS,
   type BookingDetail,
@@ -32,8 +20,9 @@ import { useSeatSocket } from "@/hooks/useSeatSocket";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSeatMapStore } from "@/stores/seatmap-store";
 import { useToastStore } from "@/stores/toast-store";
-import { Button } from "@/components/ui/Button";
 import { SeatMapCanvas } from "./SeatMapCanvas";
+import { SeatMapZonesSvg } from "./SeatMapZonesSvg";
+import { SeatSelectionSidebar } from "./SeatSelectionSidebar";
 
 // Lazy-load React Three Fiber / Three.js bundle strictly on demand so initial route JS stays < 200 KB (AGENTS.md 6.1)
 const SeatMap3D = dynamic(() => import("./SeatMap3D").then((mod) => mod.SeatMap3D), {
@@ -427,115 +416,13 @@ export function SeatMapExperience({
           </div>
 
           {viewLevel === "sections" ? (
-            /* LEVEL 1: Interactive Section Arena Polygons (AGENTS.md 7.3) */
-            <div className="border border-border bg-bg-elevated p-5">
-              <p className="font-mono text-xs uppercase tracking-widest text-fg-muted">
-                TINGKAT 1 · PILIH ZONA UNTUK ZOOM KE KURSI INDIVIDUAL
-              </p>
-
-              <div className="mt-4 overflow-hidden border border-border bg-bg p-4">
-                <svg
-                  viewBox="0 0 1000 680"
-                  role="img"
-                  aria-label="Denah zona arena PULSE Festival 2027"
-                  className="mx-auto h-auto w-full max-w-3xl"
-                >
-                  {/* Stage */}
-                  <rect
-                    x="220"
-                    y="24"
-                    width="560"
-                    height="72"
-                    fill="var(--bg-elevated)"
-                    stroke="var(--accent-lime)"
-                    strokeWidth="2.5"
-                  />
-                  <text
-                    x="500"
-                    y="66"
-                    textAnchor="middle"
-                    fill="var(--accent-lime)"
-                    fontSize="20"
-                    fontWeight="700"
-                    fontFamily="monospace"
-                  >
-                    MAIN MONOLITH STAGE
-                  </text>
-
-                  {sections.map((sec, idx) => {
-                    const rects = [
-                      { x: 240, y: 126, w: 520, h: 120 },
-                      { x: 70, y: 274, w: 410, h: 190 },
-                      { x: 520, y: 274, w: 410, h: 190 },
-                      { x: 110, y: 494, w: 780, h: 150 },
-                    ];
-                    const box = rects[idx] ?? { x: 110, y: 494, w: 780, h: 150 };
-                    return (
-                      <g
-                        key={sec.id}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`Buka zona ${sec.name}, harga ${formatRupiah(sec.price)}, tersisa ${sec.availableSeats} kursi`}
-                        onClick={() => {
-                          setActiveSection(sec.id);
-                          setViewLevel("seats");
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setActiveSection(sec.id);
-                            setViewLevel("seats");
-                          }
-                        }}
-                        className="cursor-pointer transition-opacity hover:opacity-90 focus-visible:outline-none"
-                      >
-                        <rect
-                          x={box.x}
-                          y={box.y}
-                          width={box.w}
-                          height={box.h}
-                          fill="var(--surface)"
-                          stroke={sec.color}
-                          strokeWidth="2.5"
-                        />
-                        <text
-                          x={box.x + box.w / 2}
-                          y={box.y + box.h / 2 - 14}
-                          textAnchor="middle"
-                          fill="var(--fg)"
-                          fontSize="22"
-                          fontWeight="700"
-                          fontFamily="monospace"
-                        >
-                          {sec.name}
-                        </text>
-                        <text
-                          x={box.x + box.w / 2}
-                          y={box.y + box.h / 2 + 12}
-                          textAnchor="middle"
-                          fill={sec.color}
-                          fontSize="16"
-                          fontWeight="700"
-                          fontFamily="monospace"
-                        >
-                          {formatRupiah(sec.price)}
-                        </text>
-                        <text
-                          x={box.x + box.w / 2}
-                          y={box.y + box.h / 2 + 36}
-                          textAnchor="middle"
-                          fill="var(--fg-muted)"
-                          fontSize="13"
-                          fontFamily="monospace"
-                        >
-                          {sec.availableSeats} / {sec.totalSeats} KURSI TERSEDIA →
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
-            </div>
+            <SeatMapZonesSvg
+              sections={sections}
+              onSelectSection={(sectionId) => {
+                setActiveSection(sectionId);
+                setViewLevel("seats");
+              }}
+            />
           ) : viewLevel === "3d" ? (
             /* 3D ARENA: React Three Fiber Instanced 2,040-seat Stadium + First-Person POV */
             <SeatMap3D
@@ -564,135 +451,16 @@ export function SeatMapExperience({
           )}
         </div>
 
-        {/* Sticky Selection Summary Panel with Spring Seat Chips (A08) */}
-        <aside className="min-w-0 lg:col-span-4">
-          <div className="sticky top-24 border border-border bg-bg-elevated p-5">
-            <div className="flex items-center justify-between border-b border-border pb-4">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-widest text-accent-lime">
-                  KURSI TERPILIH
-                </p>
-                <h2 className="font-display text-3xl uppercase tracking-wide text-fg">
-                  {selectedSeats.length} / {MAX_SEATS_PER_BOOKING} KURSI
-                </h2>
-              </div>
-              {selectedSeats.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={clearSelection}
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-1 border border-border px-2.5 font-mono text-[11px] uppercase text-fg-muted hover:border-danger hover:text-danger"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Hapus
-                </button>
-              ) : null}
-            </div>
-
-            <div className="mt-4 min-h-36">
-              {selectedSeats.length === 0 ? (
-                <div className="flex h-36 flex-col items-center justify-center border border-dashed border-border p-4 text-center">
-                  <Ticket className="h-6 w-6 text-fg-muted" aria-hidden="true" />
-                  <p className="mt-2 font-mono text-xs text-fg-muted">
-                    Klik kursi pada denah untuk mulai memilih (maks {MAX_SEATS_PER_BOOKING} kursi).
-                  </p>
-                </div>
-              ) : (
-                <ul className="space-y-2">
-                  <AnimatePresence mode="popLayout">
-                    {selectedSeats.map((seat) => (
-                      <motion.li
-                        key={seat.id}
-                        layout
-                        initial={{ opacity: 0, scale: 0.85, y: 8 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.85, x: 20 }}
-                        transition={spring.snappy}
-                        className="flex items-center justify-between border border-border bg-bg px-3.5 py-2.5"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className="h-3 w-3 shrink-0"
-                            style={{ backgroundColor: seat.sectionColor }}
-                            aria-hidden="true"
-                          />
-                          <div>
-                            <p className="font-mono text-xs font-bold uppercase text-fg">
-                              {seat.sectionName} · {seat.row}
-                              {seat.number}
-                            </p>
-                            <p className="font-mono text-[11px] text-accent-lime">
-                              {formatRupiah(seat.price)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openSeatPov3D(seat.id)}
-                            title={`Lihat POV 3D dari kursi ${seat.row}${seat.number}`}
-                            aria-label={`Lihat sudut pandang 3D dari kursi ${seat.sectionName} baris ${seat.row} nomor ${seat.number}`}
-                            className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center border border-border text-fg-muted transition-colors hover:border-accent-pink hover:text-accent-pink"
-                          >
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSeat(seat.id)}
-                            aria-label={`Lepas kursi ${seat.sectionName} baris ${seat.row} nomor ${seat.number}`}
-                            className="min-h-8 min-w-8 cursor-pointer font-mono text-xs text-fg-muted hover:text-danger"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </motion.li>
-                    ))}
-                  </AnimatePresence>
-                </ul>
-              )}
-            </div>
-
-            <div className="mt-5 border-t border-border pt-4">
-              <div className="flex items-baseline justify-between">
-                <span className="font-mono text-xs uppercase tracking-widest text-fg-muted">
-                  ESTIMASI TOTAL
-                </span>
-                <span className="font-mono text-2xl font-bold text-accent-lime">
-                  {formatRupiah(estimatedTotal)}
-                </span>
-              </div>
-              <p className="mt-1 font-mono text-[11px] text-fg-muted">
-                Total final divalidasi ulang di server saat kursi dikunci.
-              </p>
-
-              {selectedSeats.length > 0 && viewLevel !== "3d" ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openSeatPov3D(selectedSeats[selectedSeats.length - 1]!.id)}
-                  className="mt-4 w-full border-accent-pink/60 text-accent-pink hover:border-accent-pink hover:bg-accent-pink/10 hover:text-accent-pink"
-                >
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  Lihat POV 3D dari Kursi ({selectedSeats[selectedSeats.length - 1]!.row}
-                  {selectedSeats[selectedSeats.length - 1]!.number})
-                </Button>
-              ) : null}
-
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                loading={submitting}
-                disabled={selectedSeatIds.length === 0 || submitting}
-                onClick={handleProceedToCheckout}
-                className="mt-3 w-full"
-              >
-                Lanjut ke Checkout
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        </aside>
+        <SeatSelectionSidebar
+          selectedSeats={selectedSeats}
+          estimatedTotal={estimatedTotal}
+          viewLevel={viewLevel}
+          submitting={submitting}
+          onClearSelection={clearSelection}
+          onToggleSeat={handleToggleSeat}
+          onOpenSeatPov3D={openSeatPov3D}
+          onProceedToCheckout={handleProceedToCheckout}
+        />
       </div>
     </div>
   );

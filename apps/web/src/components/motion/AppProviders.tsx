@@ -2,25 +2,10 @@
 
 import * as React from "react";
 import { MotionConfig } from "motion/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { initSmoothScroll } from "@/lib/smooth-scroll";
 import { useAuthStore } from "@/stores/auth-store";
 import { ToastViewport } from "@/components/ui/ToastViewport";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
-  const [queryClient] = React.useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 15_000,
-            retry: 1,
-            refetchOnWindowFocus: false,
-          },
-        },
-      }),
-  );
-
   const bootstrapAuth = useAuthStore((s) => s.bootstrap);
 
   React.useEffect(() => {
@@ -28,16 +13,28 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, [bootstrapAuth]);
 
   React.useEffect(() => {
-    const cleanup = initSmoothScroll();
-    return cleanup;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+
+    void import("@/lib/smooth-scroll").then(({ initSmoothScroll }) => {
+      if (cancelled) return;
+      cleanup = initSmoothScroll();
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion="user">
-        {children}
-        <ToastViewport />
-      </MotionConfig>
-    </QueryClientProvider>
+    <MotionConfig reducedMotion="user">
+      {children}
+      <ToastViewport />
+    </MotionConfig>
   );
 }

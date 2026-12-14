@@ -254,10 +254,10 @@ dialog.pulse-dialog-fullscreen::backdrop {
   animation-play-state: paused;
 }
 
-/* Below-the-fold containment optimization (modern-web-guidance performance) */
+/* Below-the-fold containment optimization (modern-web-guidance defer-rendering-heavy-content) */
 .defer-section {
   content-visibility: auto;
-  contain-intrinsic-size: auto 720px;
+  contain-intrinsic-size: auto none auto 720px;
 }
 
 /* 3D Arena offscreen background processing containment (modern-web-guidance efficient-background-processing) */

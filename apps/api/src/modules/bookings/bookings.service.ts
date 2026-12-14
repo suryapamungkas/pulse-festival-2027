@@ -15,6 +15,16 @@ import { RedisService } from "@/infra/redis.service";
 import { RealtimeGateway } from "@/modules/realtime/realtime.gateway";
 import { BookingExpiryService } from "./booking-expiry.service";
 
+const BOOKING_DETAIL_INCLUDE = {
+  event: true,
+  seats: { include: { eventSeat: { include: { section: true } } } },
+  payment: true,
+} satisfies Prisma.BookingInclude;
+
+type BookingWithDetail = Prisma.BookingGetPayload<{
+  include: typeof BOOKING_DETAIL_INCLUDE;
+}>;
+
 @Injectable()
 export class BookingsService implements OnModuleInit {
   constructor(
@@ -28,15 +38,7 @@ export class BookingsService implements OnModuleInit {
     this.expiryService.registerExpireHandler((bookingId) => this.expireBooking(bookingId));
   }
 
-  private mapBookingDetail(
-    booking: Prisma.BookingGetPayload<{
-      include: {
-        event: true;
-        seats: { include: { eventSeat: { include: { section: true } } } };
-        payment: true;
-      };
-    }>,
-  ): BookingDetail {
+  private mapBookingDetail(booking: BookingWithDetail): BookingDetail {
     const now = Date.now();
     const remainingSeconds =
       booking.status === BookingStatus.PENDING
@@ -180,11 +182,7 @@ export class BookingsService implements OnModuleInit {
               })),
             },
           },
-          include: {
-            event: true,
-            seats: { include: { eventSeat: { include: { section: true } } } },
-            payment: true,
-          },
+          include: BOOKING_DETAIL_INCLUDE,
         });
 
         return booking;
@@ -230,11 +228,7 @@ export class BookingsService implements OnModuleInit {
   async getBooking(bookingId: string, userId: string, userRole: Role): Promise<BookingDetail> {
     let booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
-      include: {
-        event: true,
-        seats: { include: { eventSeat: { include: { section: true } } } },
-        payment: true,
-      },
+      include: BOOKING_DETAIL_INCLUDE,
     });
 
     if (!booking) {
@@ -258,11 +252,7 @@ export class BookingsService implements OnModuleInit {
       await this.expireBooking(booking.id);
       booking = await this.prisma.booking.findUniqueOrThrow({
         where: { id: bookingId },
-        include: {
-          event: true,
-          seats: { include: { eventSeat: { include: { section: true } } } },
-          payment: true,
-        },
+        include: BOOKING_DETAIL_INCLUDE,
       });
     }
 

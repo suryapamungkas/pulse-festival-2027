@@ -23,8 +23,6 @@
 
   /* Surfaces & semantic overlays */
   --fg-on-accent: #0a0a0f;
-  --glass-bg: rgba(10, 10, 15, 0.78);
-  --glass-border: rgba(245, 245, 247, 0.12);
   --glow-lime: rgba(198, 255, 61, 0.28);
   --glow-violet: rgba(124, 58, 237, 0.34);
   --glow-pink: rgba(255, 46, 147, 0.3);

@@ -17,12 +17,42 @@ import { PrismaService } from "@/infra/prisma.service";
 import { RedisService } from "@/infra/redis.service";
 import { verifyTicket } from "@/infra/ticket-crypto";
 
+const WIB_HOUR_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+});
+
+const TICKET_CHECKIN_INCLUDE = {
+  bookingSeat: {
+    include: {
+      booking: { include: { user: { select: { name: true } } } },
+      eventSeat: { include: { section: { select: { name: true } } } },
+    },
+  },
+} as const;
+
 @Injectable()
 export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
   ) {}
+
+  private async findSectionOrThrow(eventId: string, sectionId: string) {
+    const section = await this.prisma.section.findFirst({
+      where: { id: sectionId, eventId },
+    });
+    if (!section) {
+      throw new ApiException(
+        ERROR_CODES.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        "Section tidak ditemukan.",
+      );
+    }
+    return section;
+  }
 
   async listAllEvents() {
     const events = await this.prisma.event.findMany({
@@ -219,16 +249,7 @@ export class AdminService {
   }
 
   async updateSection(eventId: string, sectionId: string, input: UpdateSectionInput) {
-    const section = await this.prisma.section.findFirst({
-      where: { id: sectionId, eventId },
-    });
-    if (!section) {
-      throw new ApiException(
-        ERROR_CODES.NOT_FOUND,
-        HttpStatus.NOT_FOUND,
-        "Section tidak ditemukan.",
-      );
-    }
+    await this.findSectionOrThrow(eventId, sectionId);
 
     return this.prisma.section.update({
       where: { id: sectionId },
@@ -241,16 +262,7 @@ export class AdminService {
   }
 
   async deleteSection(eventId: string, sectionId: string) {
-    const section = await this.prisma.section.findFirst({
-      where: { id: sectionId, eventId },
-    });
-    if (!section) {
-      throw new ApiException(
-        ERROR_CODES.NOT_FOUND,
-        HttpStatus.NOT_FOUND,
-        "Section tidak ditemukan.",
-      );
-    }
+    await this.findSectionOrThrow(eventId, sectionId);
 
     const soldSeats = await this.prisma.eventSeat.count({
       where: { sectionId, status: SeatStatus.SOLD },
@@ -323,12 +335,7 @@ export class AdminService {
     for (const booking of paidBookings) {
       totalRevenue += booking.total;
       totalTicketsSold += booking.seats.length;
-      const hourLabel = new Intl.DateTimeFormat("id-ID", {
-        timeZone: "Asia/Jakarta",
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-      }).format(booking.createdAt);
+      const hourLabel = WIB_HOUR_FORMATTER.format(booking.createdAt);
       const bucket = hourlyMap.get(hourLabel) ?? { revenue: 0, tickets: 0 };
       bucket.revenue += booking.total;
       bucket.tickets += booking.seats.length;
@@ -453,14 +460,7 @@ export class AdminService {
     if (updated.length === 1) {
       const detail = await this.prisma.ticket.findUnique({
         where: { id: verified.ticketId },
-        include: {
-          bookingSeat: {
-            include: {
-              booking: { include: { user: { select: { name: true } } } },
-              eventSeat: { include: { section: { select: { name: true } } } },
-            },
-          },
-        },
+        include: TICKET_CHECKIN_INCLUDE,
       });
 
       return {
@@ -479,14 +479,7 @@ export class AdminService {
     // 0 rows updated -> distinguish ALREADY_USED vs NOT_FOUND
     const existing = await this.prisma.ticket.findUnique({
       where: { id: verified.ticketId },
-      include: {
-        bookingSeat: {
-          include: {
-            booking: { include: { user: { select: { name: true } } } },
-            eventSeat: { include: { section: { select: { name: true } } } },
-          },
-        },
-      },
+      include: TICKET_CHECKIN_INCLUDE,
     });
 
     if (existing) {

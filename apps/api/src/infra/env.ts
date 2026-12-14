@@ -85,7 +85,3 @@ export function getEnv(): AppEnv {
   cachedEnv = parsed.data;
   return cachedEnv;
 }
-
-export function resetEnvCache(): void {
-  cachedEnv = null;
-}

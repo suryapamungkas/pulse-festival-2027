@@ -29,7 +29,7 @@ export interface CameraPose {
   target: [number, number, number];
 }
 
-export const STAGE_CENTER: [number, number, number] = [0, 5.2, -23.5];
+const STAGE_CENTER: [number, number, number] = [0, 5.2, -23.5];
 export const STAGE_Z = -23.5;
 
 const WORLD_SCALE_X = 0.044;

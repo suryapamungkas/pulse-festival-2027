@@ -38,8 +38,13 @@ export function setInMemoryAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
 }
 
-export function getInMemoryAccessToken(): string | null {
-  return inMemoryAccessToken;
+export function isLocalHostname(urlOrHost: string): boolean {
+  try {
+    const host = urlOrHost.includes("://") ? new URL(urlOrHost).hostname : urlOrHost;
+    return host === "localhost" || host === "127.0.0.1";
+  } catch {
+    return true;
+  }
 }
 
 async function tryRefreshAccessToken(): Promise<string | null> {

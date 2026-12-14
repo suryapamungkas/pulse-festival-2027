@@ -297,12 +297,11 @@ export class PaymentsService {
           data: { status: SeatStatus.SOLD },
         });
 
-        // Idempotent ticket issuance per BookingSeat
-        for (const bs of bookingSeats) {
-          await tx.ticket.upsert({
-            where: { bookingSeatId: bs.id },
-            update: {},
-            create: { bookingSeatId: bs.id },
+        // Single-query idempotent batch ticket issuance per BookingSeat
+        if (bookingSeats.length > 0) {
+          await tx.ticket.createMany({
+            data: bookingSeats.map((bs) => ({ bookingSeatId: bs.id })),
+            skipDuplicates: true,
           });
         }
 

@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { Cpu, Layers, ShieldCheck, Zap } from "lucide-react";
-import { duration, ease, spring } from "@/lib/motion-tokens";
+import { duration, ease } from "@/lib/motion-tokens";
 
 const PILLARS = [
   {
@@ -104,12 +104,9 @@ export function AboutSection() {
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <motion.span
-                      transition={spring.snappy}
-                      className="inline-flex h-10 w-10 items-center justify-center border border-border bg-surface text-accent-lime group-hover:border-accent-lime"
-                    >
+                    <span className="inline-flex h-10 w-10 items-center justify-center border border-border bg-surface text-accent-lime transition-colors group-hover:border-accent-lime">
                       <Icon className="h-5 w-5" aria-hidden="true" />
-                    </motion.span>
+                    </span>
                     <span className="font-mono text-xs font-bold tracking-widest text-accent-lime">
                       {pillar.metric}
                     </span>

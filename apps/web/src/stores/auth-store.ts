@@ -2,19 +2,17 @@
 
 import { create } from "zustand";
 import type { AuthSessionResponse, LoginInput, RegisterInput, UserProfile } from "@pulse/shared";
-import { apiFetch, PUBLIC_API_URL, setInMemoryAccessToken } from "@/lib/api-client";
+import {
+  apiFetch,
+  isLocalHostname,
+  PUBLIC_API_URL,
+  setInMemoryAccessToken,
+} from "@/lib/api-client";
 
 function isUnconfiguredProductionApiInBrowser(): boolean {
   if (typeof window === "undefined") return false;
-  const pageHost = window.location.hostname;
-  const isLocalPage = pageHost === "localhost" || pageHost === "127.0.0.1";
-  if (isLocalPage) return false;
-  try {
-    const apiHost = new URL(PUBLIC_API_URL).hostname;
-    return apiHost === "localhost" || apiHost === "127.0.0.1";
-  } catch {
-    return true;
-  }
+  if (isLocalHostname(window.location.hostname)) return false;
+  return isLocalHostname(PUBLIC_API_URL);
 }
 
 function isSameHostnameApiInBrowser(): boolean {

@@ -1,5 +1,5 @@
 import type { EventDetail, EventSeatsSnapshot, EventSummary } from "@pulse/shared";
-import { apiFetch, INTERNAL_API_URL } from "./api-client";
+import { apiFetch, INTERNAL_API_URL, isLocalHostname } from "./api-client";
 import {
   getShowcaseEventBySlug,
   getShowcaseEventList,
@@ -7,13 +7,7 @@ import {
 } from "./showcase-fallback";
 
 function isUnconfiguredProductionLocalhost(): boolean {
-  if (process.env.NODE_ENV !== "production") return false;
-  try {
-    const parsed = new URL(INTERNAL_API_URL);
-    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
-  } catch {
-    return true;
-  }
+  return process.env.NODE_ENV === "production" && isLocalHostname(INTERNAL_API_URL);
 }
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

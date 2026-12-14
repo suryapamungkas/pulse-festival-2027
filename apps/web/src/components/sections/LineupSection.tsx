@@ -2,13 +2,9 @@
 
 import * as React from "react";
 import Image from "next/image";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Clock, Disc3, MapPin } from "lucide-react";
 import type { ArtistItem } from "@pulse/shared";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface LineupSectionProps {
   artists: ArtistItem[];
@@ -50,6 +46,7 @@ function ArtistCard({ artist, index }: { artist: ArtistItem; index: number }) {
           width={640}
           height={853}
           loading="lazy"
+          fetchPriority="low"
           sizes="(max-width: 640px) 84vw, 384px"
           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         />
@@ -106,24 +103,40 @@ export function LineupSection({ artists }: LineupSectionProps) {
     const track = trackRef.current;
     if (!section || !track) return;
 
-    const ctx = gsap.context(() => {
-      const getScrollAmount = () => Math.max(0, track.scrollWidth - window.innerWidth + 96);
-      if (getScrollAmount() <= 40) return;
+    let cancelled = false;
+    let revert: (() => void) | undefined;
 
-      gsap.to(track, {
-        x: () => -getScrollAmount(),
-        ease: "none",
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.75,
-          invalidateOnRefresh: true,
-        },
-      });
-    }, sectionRef);
+    // Code-split GSAP + ScrollTrigger off the initial bundle & skip loading on mobile/reduced-motion
+    void Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(
+      ([{ default: gsap }, { ScrollTrigger }]) => {
+        if (cancelled) return;
+        gsap.registerPlugin(ScrollTrigger);
 
-    return () => ctx.revert();
+        const ctx = gsap.context(() => {
+          const getScrollAmount = () => Math.max(0, track.scrollWidth - window.innerWidth + 96);
+          if (getScrollAmount() <= 40) return;
+
+          gsap.to(track, {
+            x: () => -getScrollAmount(),
+            ease: "none",
+            scrollTrigger: {
+              trigger: section,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: 0.75,
+              invalidateOnRefresh: true,
+            },
+          });
+        }, sectionRef);
+
+        revert = () => ctx.revert();
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      revert?.();
+    };
   }, [reducedMotion, artists.length]);
 
   return (

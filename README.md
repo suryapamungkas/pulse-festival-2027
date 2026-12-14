@@ -34,11 +34,11 @@
 
 ## Tech Stack
 
-| Layer             | Technologies                                                                                                                                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Front End**     | Next.js 15 (App Router, TS Strict), Tailwind CSS v4 + CSS Variables, Motion (`motion/react`), GSAP + ScrollTrigger, Lenis, OGL, React Three Fiber v9 + Three.js + Drei v10, Zustand, TanStack Query, React Hook Form + Zod, Socket.IO Client, `html5-qrcode` |
-| **Back End**      | NestJS 11 (TS Strict), Prisma ORM, PostgreSQL 16, Redis 7 (`ioredis`), BullMQ, Socket.IO + Redis Adapter, Argon2id, JWT, Pino, Midtrans Snap Sandbox                                                                                                         |
-| **Monorepo & CI** | `pnpm` Workspaces, Turborepo, ESLint, Prettier, Vitest, Husky + lint-staged, Docker Compose, GitHub Actions                                                                                                                                                  |
+| Layer             | Technologies                                                                                                                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Front End**     | Next.js 15 (App Router, TS Strict), Tailwind CSS v4 + CSS Variables, Motion (`motion/react`), GSAP + ScrollTrigger, Lenis, OGL, React Three Fiber v9 + Three.js + Drei v10, Zustand, React Hook Form + Zod, Socket.IO Client, `html5-qrcode` |
+| **Back End**      | NestJS 11 (TS Strict), Prisma ORM, PostgreSQL 16, Redis 7 (`ioredis`), BullMQ, Socket.IO + Redis Adapter, Argon2id, JWT, Pino, Midtrans Snap Sandbox                                                                                         |
+| **Monorepo & CI** | `pnpm` Workspaces, Turborepo, ESLint, Prettier, Vitest, Husky + lint-staged, Docker Compose, GitHub Actions                                                                                                                                  |
 
 ---
 

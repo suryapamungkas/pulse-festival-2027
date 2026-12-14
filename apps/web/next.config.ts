@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   transpilePackages: ["@pulse/shared", "three"],
   images: {
     formats: ["image/avif", "image/webp"],

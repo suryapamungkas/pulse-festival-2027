@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import QRCode from "qrcode";
 import { CheckCircle2, Maximize2, QrCode, RotateCw, ShieldCheck } from "lucide-react";
 import {
   formatRupiah,
@@ -34,7 +33,10 @@ export function TicketCard({ ticket }: TicketCardProps) {
     if (isUsed || qrDataUrl) return;
     setLoadingQr(true);
     try {
-      const res = await apiFetch<TicketQrResponse>(`/tickets/${ticket.id}/qr`);
+      const [res, { default: QRCode }] = await Promise.all([
+        apiFetch<TicketQrResponse>(`/tickets/${ticket.id}/qr`),
+        import("qrcode"),
+      ]);
       if (res.token) {
         setQrToken(res.token);
         const url = await QRCode.toDataURL(res.token, {

@@ -98,6 +98,7 @@ export function VenueSection({ venue, eventSlug }: VenueSectionProps) {
             width={1280}
             height={720}
             loading="lazy"
+            fetchPriority="low"
             sizes="(max-width: 1024px) 100vw, 58vw"
             className="h-auto w-full object-cover"
           />
