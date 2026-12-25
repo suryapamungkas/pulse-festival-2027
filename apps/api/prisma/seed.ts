@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaClient, Role, BookingStatus, PaymentStatus, SeatStatus } from "@prisma/client";
 import * as argon2 from "argon2";
+import { seedCinemaData } from "./seed-cinema";
 
 const prisma = new PrismaClient();
 
@@ -566,12 +567,15 @@ async function main() {
     where: { section: { eventId: mainEvent.id } },
   });
 
+  const cinemaSummary = await seedCinemaData(prisma);
+
   console.log(
     JSON.stringify({
       seeded: true,
       users: { admin: admin.email, staff: staff.email, user: demoUser.email },
       mainEvent: mainEvent.slug,
       mainEventSeats: totalSeats,
+      cinema: cinemaSummary,
     }),
   );
 }

@@ -2,9 +2,15 @@ import { HttpStatus, Injectable, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { BookingStatus, Prisma, Role, SeatStatus } from "@prisma/client";
 import {
+  calculateCinemaBookingTotal,
   calculateSeatsTotal,
   ERROR_CODES,
+  requiresAgeConfirmation,
+  resolveCinemaSeatUnitPrice,
+  resolveDayType,
+  validateSweetboxPairSelection,
   type BookingDetail,
+  type CinemaPricingRuleDto,
   type CreateBookingInput,
 } from "@pulse/shared";
 import { ApiException } from "@/common/api-exception";
@@ -12,6 +18,12 @@ import { getEnv } from "@/infra/env";
 import { logger } from "@/infra/logger";
 import { PrismaService } from "@/infra/prisma.service";
 import { RedisService } from "@/infra/redis.service";
+import {
+  mapPrismaAgeRating,
+  mapPrismaCategory,
+  mapPrismaCity,
+  mapPrismaDayType,
+} from "@/modules/cinema/cinema-mappers";
 import { RealtimeGateway } from "@/modules/realtime/realtime.gateway";
 import { BookingExpiryService } from "./booking-expiry.service";
 
@@ -121,8 +133,88 @@ export class BookingsService implements OnModuleInit {
       );
     }
 
-    // Step 3: Compute total strictly on SERVER
-    const total = calculateSeatsTotal(seats.map((s) => s.section.price));
+    // Step 3: Compute seat prices & total strictly on SERVER (handles both Concert & Cinema Showtimes)
+    const showtime = await this.prisma.showtime.findUnique({
+      where: { eventId: input.eventId },
+      include: {
+        movie: true,
+        studio: { include: { cinema: true } },
+      },
+    });
+
+    const priceBySeatId = new Map<string, number>();
+    let total: number;
+
+    if (showtime) {
+      const ageRating = mapPrismaAgeRating(showtime.movie.ageRating);
+      if (requiresAgeConfirmation(ageRating) && input.ageConfirmed !== true) {
+        throw new ApiException(
+          ERROR_CODES.VALIDATION_FAILED,
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          `Film ini berklasifikasi usia ${ageRating}. Konfirmasi usia wajib disetujui sebelum checkout.`,
+        );
+      }
+
+      // Enforce sweetbox paired selection atomically on server (FR-11 & AC-07)
+      const selectedPairIds = Array.from(
+        new Set(seats.map((s) => s.pairId).filter((p): p is string => Boolean(p))),
+      );
+      if (selectedPairIds.length > 0) {
+        const pairGroupSeats = await this.prisma.eventSeat.findMany({
+          where: { pairId: { in: selectedPairIds } },
+          select: { id: true, category: true, pairId: true },
+        });
+        const pairCheck = validateSweetboxPairSelection(
+          sortedSeatIds,
+          pairGroupSeats.map((ps) => ({
+            id: ps.id,
+            category: mapPrismaCategory(ps.category),
+            pairId: ps.pairId ?? undefined,
+          })),
+          env.MAX_SEATS_PER_BOOKING,
+        );
+        if (!pairCheck.valid) {
+          throw new ApiException(
+            ERROR_CODES.VALIDATION_FAILED,
+            HttpStatus.UNPROCESSABLE_ENTITY,
+            "Kursi Sweetbox wajib dipilih berpasangan (2 kursi).",
+            pairCheck.missingSeatIds ? { missingSeatIds: pairCheck.missingSeatIds } : undefined,
+          );
+        }
+      }
+
+      const city = mapPrismaCity(showtime.studio.cinema.city);
+      const [ruleRows, holidayRows] = await Promise.all([
+        this.prisma.cinemaPricingRule.findMany({
+          where: { city: showtime.studio.cinema.city },
+        }),
+        this.prisma.holiday.findMany({ select: { date: true } }),
+      ]);
+
+      const rules: CinemaPricingRuleDto[] = ruleRows.map((r) => ({
+        city: mapPrismaCity(r.city),
+        category: mapPrismaCategory(r.category),
+        dayType: mapPrismaDayType(r.dayType),
+        price: r.price,
+      }));
+      const holidaySet = new Set(holidayRows.map((h) => h.date));
+      const dayType = resolveDayType(showtime.startAt, holidaySet);
+
+      const unitPrices: number[] = [];
+      for (const seat of seats) {
+        const category = mapPrismaCategory(seat.category);
+        const unitPrice = resolveCinemaSeatUnitPrice(city, category, dayType, rules);
+        priceBySeatId.set(seat.id, unitPrice);
+        unitPrices.push(unitPrice);
+      }
+      total = calculateCinemaBookingTotal(unitPrices, showtime.serviceFee);
+    } else {
+      for (const seat of seats) {
+        priceBySeatId.set(seat.id, seat.section.price);
+      }
+      total = calculateSeatsTotal(seats.map((s) => s.section.price));
+    }
+
     const bookingId = `bk_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
     const holdTtlSeconds = env.HOLD_TTL_SECONDS;
     const expiresAt = new Date(Date.now() + holdTtlSeconds * 1000);
@@ -177,7 +269,7 @@ export class BookingsService implements OnModuleInit {
             seats: {
               create: seats.map((seat) => ({
                 eventSeatId: seat.id,
-                priceAtBook: seat.section.price,
+                priceAtBook: priceBySeatId.get(seat.id) ?? seat.section.price,
                 isActive: true,
               })),
             },

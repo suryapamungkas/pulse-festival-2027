@@ -36,6 +36,41 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum EventType {
+  CONCERT
+  CINEMA
+}
+
+enum City {
+  SURABAYA
+  JAKARTA
+}
+
+enum StudioType {
+  REGULAR
+  PREMIERE
+}
+
+enum CinemaSeatCategory {
+  REGULAR
+  SWEETBOX
+  PREMIERE
+  WHEELCHAIR
+}
+
+enum AgeRating {
+  SU
+  R13
+  D17
+  D21
+}
+
+enum DayType {
+  MON_THU
+  FRI
+  WEEKEND_HOLIDAY
+}
+
 model User {
   id            String         @id @default(cuid())
   name          String
@@ -64,6 +99,7 @@ model RefreshToken {
 model Event {
   id          String         @id @default(cuid())
   slug        String         @unique
+  type        EventType      @default(CONCERT)
   title       String
   venue       String
   startAt     DateTime
@@ -76,6 +112,9 @@ model Event {
   artists     Artist[]
   schedules   ScheduleSlot[]
   faqs        FaqItem[]
+  showtime    Showtime?
+
+  @@index([type, published])
 }
 
 model Artist {
@@ -135,17 +174,21 @@ model Section {
 }
 
 model EventSeat {
-  id           String        @id @default(cuid())
-  sectionId    String
-  row          String
-  number       Int
-  x            Float
-  y            Float
-  status       SeatStatus    @default(AVAILABLE)
-  section      Section       @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  bookingSeats BookingSeat[]
+  id            String              @id @default(cuid())
+  sectionId     String
+  row           String
+  number        Int
+  x             Float
+  y             Float
+  status        SeatStatus          @default(AVAILABLE)
+  category      CinemaSeatCategory?
+  pairId        String?
+  studioSeatKey String?
+  section       Section             @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  bookingSeats  BookingSeat[]
 
   @@unique([sectionId, row, number])
+  @@index([pairId])
 }
 
 model Booking {
@@ -198,4 +241,77 @@ model Ticket {
   checkedInAt   DateTime?
   checkedInBy   String?
   bookingSeat   BookingSeat @relation(fields: [bookingSeatId], references: [id], onDelete: Cascade)
+}
+
+// --- PULSE Cinema Domain Models (PRD Studio 3D Pemesanan Tiket Bioskop) ---
+
+model Cinema {
+  id      String   @id @default(cuid())
+  slug    String   @unique
+  name    String
+  city    City
+  address String
+  studios Studio[]
+
+  @@index([city])
+}
+
+model Studio {
+  id           String     @id @default(cuid())
+  cinemaId     String
+  name         String
+  studioType   StudioType
+  layoutConfig Json
+  cinema       Cinema     @relation(fields: [cinemaId], references: [id], onDelete: Cascade)
+  showtimes    Showtime[]
+
+  @@unique([cinemaId, name])
+  @@index([cinemaId])
+}
+
+model Movie {
+  id              String     @id @default(cuid())
+  slug            String     @unique
+  title           String
+  synopsis        String
+  genre           String
+  durationMinutes Int
+  ageRating       AgeRating
+  posterUrl       String
+  trailerUrl      String?
+  releaseYear     Int
+  showtimes       Showtime[]
+}
+
+model Showtime {
+  id         String   @id @default(cuid())
+  eventId    String   @unique
+  studioId   String
+  movieId    String
+  startAt    DateTime
+  endAt      DateTime
+  dayType    DayType
+  serviceFee Int      @default(0)
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  studio     Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  movie      Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([studioId, startAt])
+  @@index([movieId, startAt])
+}
+
+model CinemaPricingRule {
+  id       String             @id @default(cuid())
+  city     City
+  category CinemaSeatCategory
+  dayType  DayType
+  price    Int
+
+  @@unique([city, category, dayType])
+}
+
+model Holiday {
+  id   String @id @default(cuid())
+  date String @unique
+  name String
 }

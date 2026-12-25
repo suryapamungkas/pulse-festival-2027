@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
-import { BookingStatus, SeatStatus } from "@prisma/client";
+import { BookingStatus, EventType, SeatStatus } from "@prisma/client";
 import {
   ERROR_CODES,
   SEAT_STATUS,
@@ -148,7 +148,7 @@ export class EventsService {
 
   async listPublishedEvents(): Promise<EventSummary[]> {
     const events = await this.prisma.event.findMany({
-      where: { published: true },
+      where: { published: true, type: EventType.CONCERT },
       orderBy: { startAt: "asc" },
     });
 

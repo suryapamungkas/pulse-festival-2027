@@ -28,6 +28,15 @@ export const createBookingSchema = z.object({
     .min(1, "Pilih minimal 1 kursi.")
     .max(MAX_SEATS_PER_BOOKING, `Maksimal ${MAX_SEATS_PER_BOOKING} kursi per pemesanan.`)
     .refine((ids) => new Set(ids).size === ids.length, "Daftar kursi mengandung duplikat."),
+  ageConfirmed: z.boolean().optional(),
+});
+
+export const cinemaCatalogQuerySchema = z.object({
+  city: z.enum(["surabaya", "jakarta"]).optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.")
+    .optional(),
 });
 
 export const createEventSchema = z.object({

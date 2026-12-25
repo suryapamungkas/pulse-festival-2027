@@ -9,6 +9,7 @@ import { InfraModule } from "@/infra/infra.module";
 import { AdminModule } from "@/modules/admin/admin.module";
 import { AuthModule } from "@/modules/auth/auth.module";
 import { BookingsModule } from "@/modules/bookings/bookings.module";
+import { CinemaModule } from "@/modules/cinema/cinema.module";
 import { EventsModule } from "@/modules/events/events.module";
 import { PaymentsModule } from "@/modules/payments/payments.module";
 import { RealtimeModule } from "@/modules/realtime/realtime.module";
@@ -20,6 +21,7 @@ import { TicketsModule } from "@/modules/tickets/tickets.module";
     RealtimeModule,
     AuthModule,
     EventsModule,
+    CinemaModule,
     BookingsModule,
     PaymentsModule,
     TicketsModule,
