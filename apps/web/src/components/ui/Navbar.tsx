@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: "/", label: "Beranda" },
   { href: "/events/pulse-festival-2027", label: "Event & Tiket" },
   { href: "/events/pulse-festival-2027/seats", label: "Denah Kursi" },
+  { href: "/cinema", label: "Bioskop" },
 ];
 
 export function Navbar() {
