@@ -15,6 +15,7 @@ interface CameraRigProps {
   poseVersion: number;
   mode: CinemaCameraPreset;
   reducedMotion: boolean;
+  onOrbitStateChange?: (active: boolean) => void;
 }
 
 const DEG2RAD = Math.PI / 180;
@@ -35,7 +36,13 @@ function easeOutCubic(t: number): number {
  * - ~700 ms smooth ease transition (instant when prefers-reduced-motion is active)
  * - Compatible with frameloop="demand" (calls invalidate() only while animating or dragging)
  */
-export function CameraRig({ pose, poseVersion, mode, reducedMotion }: CameraRigProps) {
+export function CameraRig({
+  pose,
+  poseVersion,
+  mode,
+  reducedMotion,
+  onOrbitStateChange,
+}: CameraRigProps) {
   const { camera, gl, invalidate } = useThree();
   const controlsRef = React.useRef<React.ComponentRef<typeof OrbitControls> | null>(null);
 
@@ -232,6 +239,10 @@ export function CameraRig({ pose, poseVersion, mode, reducedMotion }: CameraRigP
       }}
       onStart={() => {
         animRef.current.active = false;
+        onOrbitStateChange?.(true);
+      }}
+      onEnd={() => {
+        onOrbitStateChange?.(false);
       }}
     />
   );

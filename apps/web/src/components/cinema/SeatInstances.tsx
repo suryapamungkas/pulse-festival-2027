@@ -6,7 +6,12 @@ import * as THREE from "three";
 import type { Category } from "@pulse/shared";
 import type { CinemaSeat3DTransform } from "./cinema-geometry";
 import { CINEMA_3D_COLORS, CINEMA_3D_MATERIALS, FILTER_DIM_BRIGHTNESS } from "./cinema-palette";
-import { mergeBoxParts } from "./geometry-merge";
+import {
+  buildCinemaSeatGeometry,
+  buildViewerSilhouetteGeometry,
+  type SeatDetailLevel,
+} from "./cinema-seat-models";
+import type { CinemaTextureBundle } from "./cinema-textures";
 
 interface SeatInstancesProps {
   transforms: CinemaSeat3DTransform[];
@@ -14,49 +19,10 @@ interface SeatInstancesProps {
   hoveredSeatId: string | null;
   focusedSeatId: string | null;
   activeCategory: Category | "all";
+  detail: SeatDetailLevel;
+  textures: CinemaTextureBundle;
   onHoverSeat: (seatId: string | null) => void;
   onClickSeat: (seatId: string) => void;
-}
-
-function buildCategoryGeometry(category: Category): THREE.BufferGeometry {
-  if (category === "premiere") {
-    // Wide recliner chair: deep plush cushion, tall angled backrest, footrest, wide armrests
-    return mergeBoxParts([
-      { size: [0.64, 0.24, 0.64], pos: [0, 0.28, 0.02] }, // base seat cushion
-      { size: [0.64, 0.72, 0.16], pos: [0, 0.72, 0.3], rotX: -0.22 }, // reclined backrest
-      { size: [0.6, 0.14, 0.32], pos: [0, 0.18, -0.4], rotX: 0.28 }, // extended footrest
-      { size: [0.1, 0.38, 0.66], pos: [-0.36, 0.38, 0.04] }, // left wide armrest
-      { size: [0.1, 0.38, 0.66], pos: [0.36, 0.38, 0.04] }, // right wide armrest
-      { size: [0.58, 0.14, 0.56], pos: [0, 0.07, 0.05] }, // pedestal base
-    ]);
-  }
-
-  if (category === "sweetbox") {
-    // Plush loveseat module (two adjacent paired seats form a seamless twin sofa)
-    return mergeBoxParts([
-      { size: [0.56, 0.22, 0.54], pos: [0, 0.26, 0.02] }, // deep sofa cushion
-      { size: [0.56, 0.64, 0.14], pos: [0, 0.64, 0.24], rotX: -0.14 }, // plush backrest
-      { size: [0.54, 0.14, 0.5], pos: [0, 0.07, 0.04] }, // pedestal
-    ]);
-  }
-
-  if (category === "wheelchair") {
-    // Step-free wheelchair parking bay pad + rear safety curb
-    return mergeBoxParts([
-      { size: [0.92, 0.05, 1.02], pos: [0, 0.025, 0] }, // accessible floor pad
-      { size: [0.92, 0.18, 0.08], pos: [0, 0.1, 0.48] }, // rear wheel stop
-    ]);
-  }
-
-  // Regular cinema seat: sculpted cushion, ergonomic backrest, left/right armrests with cup-holder top
-  return mergeBoxParts([
-    { size: [0.46, 0.16, 0.46], pos: [0, 0.32, 0] }, // seat cushion
-    { size: [0.46, 0.56, 0.11], pos: [0, 0.62, 0.2], rotX: -0.14 }, // backrest
-    { size: [0.06, 0.28, 0.46], pos: [-0.26, 0.42, 0.02] }, // left armrest
-    { size: [0.06, 0.28, 0.46], pos: [0.26, 0.42, 0.02] }, // right armrest
-    { size: [0.07, 0.05, 0.09], pos: [0.26, 0.56, -0.16] }, // cup-holder collar
-    { size: [0.36, 0.24, 0.12], pos: [0, 0.12, 0.06] }, // center stanchion
-  ]);
 }
 
 interface CategoryMeshProps {
@@ -66,6 +32,8 @@ interface CategoryMeshProps {
   hoveredSeatId: string | null;
   focusedSeatId: string | null;
   dimmed: boolean;
+  detail: SeatDetailLevel;
+  textures: CinemaTextureBundle;
   onHoverSeat: (seatId: string | null) => void;
   onClickSeat: (seatId: string) => void;
 }
@@ -77,6 +45,8 @@ function CategoryInstancedSeats({
   hoveredSeatId,
   focusedSeatId,
   dimmed,
+  detail,
+  textures,
   onHoverSeat,
   onClickSeat,
 }: CategoryMeshProps) {
@@ -84,7 +54,16 @@ function CategoryInstancedSeats({
   const meshRef = React.useRef<THREE.InstancedMesh>(null);
   const pointerDownRef = React.useRef<{ x: number; y: number } | null>(null);
 
-  const geometry = React.useMemo(() => buildCategoryGeometry(category), [category]);
+  const geometry = React.useMemo(
+    () => buildCinemaSeatGeometry(category, detail),
+    [category, detail],
+  );
+
+  const normalScale = React.useMemo(() => {
+    if (category === "premiere") return new THREE.Vector2(0.35, 0.35);
+    if (category === "sweetbox") return new THREE.Vector2(0.4, 0.4);
+    return new THREE.Vector2(0.45, 0.45);
+  }, [category]);
 
   React.useEffect(() => {
     return () => {
@@ -92,7 +71,7 @@ function CategoryInstancedSeats({
     };
   }, [geometry]);
 
-  // Populate instance transforms (1 draw call per category)
+  // Populate instance transforms (1 draw call per category; re-runs on LOD geometry swap)
   React.useLayoutEffect(() => {
     const mesh = meshRef.current;
     if (!mesh || items.length === 0) return;
@@ -116,7 +95,7 @@ function CategoryInstancedSeats({
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
     invalidate();
-  }, [items, selectedSet, hoveredSeatId, focusedSeatId, invalidate]);
+  }, [items, geometry, selectedSet, hoveredSeatId, focusedSeatId, invalidate]);
 
   // Update per-instance colors via setColorAt (PRD Section 8 & 10)
   React.useLayoutEffect(() => {
@@ -124,7 +103,8 @@ function CategoryInstancedSeats({
     if (!mesh || items.length === 0) return;
 
     const baseColor = new THREE.Color(CINEMA_3D_COLORS.categories[category]);
-    const selectedColor = new THREE.Color(CINEMA_3D_COLORS.selectedSeat);
+    // Slightly boosted HDR white (>1.0) so selected seats pick up a subtle luminous bloom edge
+    const selectedColor = new THREE.Color(1.18, 1.2, 1.22);
     const hoverColor = new THREE.Color(CINEMA_3D_COLORS.hoverHighlight);
     const lockedColor = new THREE.Color(CINEMA_3D_COLORS.lockedSeat);
     const soldColor = new THREE.Color(CINEMA_3D_COLORS.soldSeat);
@@ -160,7 +140,7 @@ function CategoryInstancedSeats({
 
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     invalidate();
-  }, [items, category, selectedSet, hoveredSeatId, focusedSeatId, dimmed, invalidate]);
+  }, [items, geometry, category, selectedSet, hoveredSeatId, focusedSeatId, dimmed, invalidate]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     pointerDownRef.current = { x: e.clientX, y: e.clientY };
@@ -204,6 +184,12 @@ function CategoryInstancedSeats({
   if (items.length === 0) return null;
 
   const mat = CINEMA_3D_MATERIALS[category];
+  const normalMap =
+    category === "premiere"
+      ? textures.leatherNormal
+      : category === "regular" || category === "sweetbox"
+        ? textures.fabricNormal
+        : undefined;
 
   return (
     <instancedMesh
@@ -214,18 +200,28 @@ function CategoryInstancedSeats({
       onPointerOut={handlePointerOut}
       onClick={handleClick}
     >
-      <meshStandardMaterial roughness={mat.roughness} metalness={mat.metalness} />
+      <meshStandardMaterial
+        normalMap={normalMap}
+        normalScale={normalMap ? normalScale : undefined}
+        roughness={mat.roughness}
+        metalness={mat.metalness}
+      />
     </instancedMesh>
   );
 }
 
-// InstancedMesh per seat category + distinct non-color status markers (selected lime ring, hover ring, sold silhouettes)
+/**
+ * InstancedMesh per seat category with sculpted LOD models, PBR normal maps,
+ * crisp wheelchair floor emblems, viewer silhouettes on sold seats, and glowing lime rings.
+ */
 export function SeatInstances({
   transforms,
   selectedSeatIds,
   hoveredSeatId,
   focusedSeatId,
   activeCategory,
+  detail,
+  textures,
   onHoverSeat,
   onClickSeat,
 }: SeatInstancesProps) {
@@ -261,15 +257,8 @@ export function SeatInstances({
     [transforms],
   );
 
-  // Render viewer head+shoulder silhouettes on sold seats (PRD Section 8) in 1 draw call
-  const silhouetteGeom = React.useMemo(
-    () =>
-      mergeBoxParts([
-        { size: [0.22, 0.22, 0.2], pos: [0, 0.92, 0.04] }, // head silhouette
-        { size: [0.36, 0.32, 0.18], pos: [0, 0.62, 0.05] }, // torso/shoulders
-      ]),
-    [],
-  );
+  // Sculpted organic viewer head+shoulder silhouettes on sold seats (PRD Section 8) in 1 draw call
+  const silhouetteGeom = React.useMemo(() => buildViewerSilhouetteGeometry(detail), [detail]);
 
   React.useEffect(() => {
     return () => {
@@ -292,7 +281,7 @@ export function SeatInstances({
     }
     mesh.instanceMatrix.needsUpdate = true;
     invalidate();
-  }, [soldTransforms, invalidate]);
+  }, [soldTransforms, silhouetteGeom, invalidate]);
 
   const categories: Category[] = ["regular", "sweetbox", "premiere", "wheelchair"];
 
@@ -307,9 +296,23 @@ export function SeatInstances({
           hoveredSeatId={hoveredSeatId}
           focusedSeatId={focusedSeatId}
           dimmed={activeCategory !== "all" && activeCategory !== cat}
+          detail={detail}
+          textures={textures}
           onHoverSeat={onHoverSeat}
           onClickSeat={onClickSeat}
         />
+      ))}
+
+      {/* Crisp geometric accessibility emblems on step-free wheelchair bays (PRD Section 8) */}
+      {byCategory.wheelchair.map((t) => (
+        <mesh
+          key={`wc-decal-${t.seat.id}`}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[t.x, t.floorY + 0.052, t.z - 0.04]}
+        >
+          <planeGeometry args={[0.72, 0.72]} />
+          <meshStandardMaterial map={textures.wheelchairDecalMap} roughness={0.75} metalness={0} />
+        </mesh>
       ))}
 
       {/* Viewer silhouettes on sold seats (1 draw call) */}
@@ -323,15 +326,23 @@ export function SeatInstances({
         </instancedMesh>
       ) : null}
 
-      {/* Acid-lime floor ring under every selected seat (PRD Section 8: distinct from all seat colors) */}
+      {/* Glowing acid-lime floor ring under every selected seat (PRD Section 8: bloom-enabled) */}
       {selectedTransforms.map((t) => (
         <mesh
           key={`sel-${t.seat.id}`}
           rotation={[-Math.PI / 2, 0, 0]}
           position={[t.x, t.floorY + 0.025, t.z]}
         >
-          <ringGeometry args={[0.26, 0.36, 24]} />
-          <meshBasicMaterial color={CINEMA_3D_COLORS.selectedRingLime} side={THREE.DoubleSide} />
+          <ringGeometry args={[0.28, 0.38, 28]} />
+          <meshStandardMaterial
+            color={CINEMA_3D_COLORS.selectedRingLime}
+            emissive={CINEMA_3D_COLORS.selectedRingLime}
+            emissiveIntensity={1.55}
+            roughness={0.3}
+            metalness={0}
+            side={THREE.DoubleSide}
+            toneMapped={false}
+          />
         </mesh>
       ))}
 
@@ -341,7 +352,7 @@ export function SeatInstances({
           rotation={[-Math.PI / 2, 0, 0]}
           position={[hoveredTransform.x, hoveredTransform.floorY + 0.02, hoveredTransform.z]}
         >
-          <ringGeometry args={[0.28, 0.34, 24]} />
+          <ringGeometry args={[0.29, 0.35, 24]} />
           <meshBasicMaterial
             color={CINEMA_3D_COLORS.hoverHighlight}
             transparent

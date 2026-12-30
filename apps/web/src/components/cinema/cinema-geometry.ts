@@ -161,17 +161,17 @@ export function computeCinemaSeat3DTransforms(
  * Preset 1: Studio 360° — elevated 3/4 orbit pose centered on the auditorium (polar 20°–80°, distance 6–30 m).
  */
 export function getStudioOverviewPose(room: CinemaRoomDimensions): CinemaCameraPose {
-  const dist = Math.min(26, Math.max(12, room.depth * 0.95));
+  const dist = Math.min(28, Math.max(13, room.depth * 1.02));
   return {
     position: [
-      Number((room.width * 0.62).toFixed(2)),
-      Number((room.height * 1.05).toFixed(2)),
-      Number((room.centerZ + dist * 0.58).toFixed(2)),
+      Number((room.width * 0.72).toFixed(2)),
+      Number((room.height * 1.18).toFixed(2)),
+      Number((room.centerZ + dist * 0.72).toFixed(2)),
     ],
     target: [
       0,
-      Number((room.maxFloorY * 0.45 + 1.2).toFixed(2)),
-      Number((room.centerZ * 0.88).toFixed(2)),
+      Number((room.maxFloorY * 0.45 + 1.1).toFixed(2)),
+      Number((room.centerZ * 0.96).toFixed(2)),
     ],
     fov: OVERVIEW_VERTICAL_FOV,
   };

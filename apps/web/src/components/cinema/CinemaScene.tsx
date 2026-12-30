@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import type * as THREE from "three";
 import { AlertTriangle, Compass, Eye, Monitor, Orbit, RotateCcw } from "lucide-react";
 import { formatRupiah, type Category, type CinemaShowtimeSeatsSnapshot } from "@pulse/shared";
 import { useDeviceCapability } from "@/hooks/useDeviceCapability";
@@ -20,7 +22,17 @@ import {
   type CinemaSeat3DTransform,
 } from "./cinema-geometry";
 import { CINEMA_3D_COLORS } from "./cinema-palette";
+import {
+  resolveQualityConfig,
+  stepQualityDown,
+  stepQualityUp,
+  type QualityTier,
+} from "./cinema-quality";
+import { createCinemaTextureBundle } from "./cinema-textures";
+import { CinemaPostProcessing } from "./CinemaPostProcessing";
+import type { ScreenMediaMode } from "./ScreenVideo";
 import { SeatInstances } from "./SeatInstances";
+import { StudioLighting } from "./StudioLighting";
 import { StudioRoom } from "./StudioRoom";
 
 interface CinemaSceneProps {
@@ -81,20 +93,48 @@ class CinemaWebglBoundary extends React.Component<
 }
 
 function PerfReporter({
+  enablePostProcessing,
   onMetrics,
 }: {
+  enablePostProcessing: boolean;
   onMetrics: (m: { calls: number; triangles: number; dpr: number }) => void;
 }) {
-  const { gl } = useThree();
+  const { gl, scene } = useThree();
   const lastPush = React.useRef(0);
 
   useFrame(() => {
     const now = performance.now();
-    if (now - lastPush.current < 400) return;
+    if (lastPush.current !== 0 && now - lastPush.current < 400) return;
     lastPush.current = now;
+
+    // EffectComposer's final full-screen pass resets gl.info.render to 1 call / 1 tri;
+    // when post-processing is active, compute exact visible scene draw calls & instanced triangles.
+    let calls = gl.info.render.calls;
+    let triangles = gl.info.render.triangles;
+    if (enablePostProcessing || calls <= 2) {
+      let sceneCalls = 0;
+      let sceneTris = 0;
+      scene.traverseVisible((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry) return;
+        const geom = mesh.geometry;
+        const pos = geom.attributes.position;
+        if (!pos) return;
+        const baseTris = geom.index ? Math.floor(geom.index.count / 3) : Math.floor(pos.count / 3);
+        const instCount = (mesh as THREE.InstancedMesh).isInstancedMesh
+          ? (mesh as THREE.InstancedMesh).count
+          : 1;
+        sceneCalls += 1;
+        sceneTris += baseTris * instCount;
+      });
+      // Add 4 composer full-screen passes (Render + Bloom + Vignette/ACES) when active
+      calls = sceneCalls + (enablePostProcessing ? 4 : 0);
+      triangles = sceneTris;
+    }
+
     onMetrics({
-      calls: gl.info.render.calls,
-      triangles: gl.info.render.triangles,
+      calls,
+      triangles,
       dpr: Number(gl.getPixelRatio().toFixed(2)),
     });
   });
@@ -131,6 +171,29 @@ export function CinemaScene({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const toolbarRef = React.useRef<HTMLDivElement>(null);
 
+  const [isMobileViewport, setIsMobileViewport] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    setIsMobileViewport(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Only cap desktop ceiling to "low" if hardware is genuinely constrained (<=2 cores / <=2GB RAM)
+  // or on a mobile viewport with lowTier; avoids penalizing laptops during cold-start shader compile.
+  const hardLowTier = React.useMemo(() => {
+    if (!webglSupported) return true;
+    if (typeof navigator === "undefined") return false;
+    const cores = navigator.hardwareConcurrency ?? 8;
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+    return cores <= 2 || mem <= 2 || (isMobileViewport && lowTier);
+  }, [webglSupported, isMobileViewport, lowTier]);
+
+  const tierCeiling: QualityTier = hardLowTier ? "low" : "high";
+  const [qualityTier, setQualityTier] = React.useState<QualityTier>(tierCeiling);
+  const [isOrbiting, setIsOrbiting] = React.useState(false);
+  const [screenMediaMode, setScreenMediaMode] = React.useState<ScreenMediaMode>("poster");
   const [cameraMode, setCameraMode] = React.useState<CinemaCameraPreset>("overview");
   const [poseVersion, setPoseVersion] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);
@@ -140,6 +203,23 @@ export function CinemaScene({
     triangles: number;
     dpr: number;
   } | null>(null);
+
+  React.useEffect(() => {
+    setQualityTier(tierCeiling);
+  }, [tierCeiling]);
+
+  const qualityConfig = React.useMemo(
+    () => resolveQualityConfig(qualityTier, maxDpr),
+    [qualityTier, maxDpr],
+  );
+
+  // Zero-download procedural PBR normal maps + EXIT & accessibility signage
+  const textures = React.useMemo(() => createCinemaTextureBundle(), []);
+  React.useEffect(() => {
+    return () => {
+      textures.dispose();
+    };
+  }, [textures]);
 
   const room = React.useMemo(
     () => computeCinemaRoomDimensions(snapshot.studio.layout),
@@ -185,7 +265,7 @@ export function CinemaScene({
     }
   }, [povRequestNonce, activePovTransform, switchMode]);
 
-  // Pause WebGL rendering when tab is hidden or canvas scrolled off-screen (PRD Section 10)
+  // Pause WebGL rendering & screen video when tab is hidden or canvas scrolled off-screen (PRD Section 10)
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -215,7 +295,7 @@ export function CinemaScene({
     };
   }, []);
 
-  // Roving tabindex fallback ONLY when native focusgroup is unsupported (modern-web-guidance `toolbar`)
+  // Roving tabindex fallback ONLY when native focusgroup is unsupported (Modern Web Guidance)
   React.useEffect(() => {
     const bar = toolbarRef.current;
     if (!bar || "focusGroup" in HTMLElement.prototype) return;
@@ -278,6 +358,18 @@ export function CinemaScene({
     return id ? (transformById.get(id) ?? null) : null;
   }, [hoveredSeatId, cameraMode, activePovSeatId, focusedSeatId, transformById]);
 
+  const handleDecline = React.useCallback(() => {
+    setQualityTier((current) => stepQualityDown(current));
+  }, []);
+
+  const handleIncline = React.useCallback(() => {
+    setQualityTier((current) => stepQualityUp(current, tierCeiling));
+  }, [tierCeiling]);
+
+  const handleFallbackTier = React.useCallback(() => {
+    setQualityTier("low");
+  }, []);
+
   if (!webglSupported) {
     return (
       <div className="flex min-h-[420px] flex-col items-center justify-center border border-border bg-bg-elevated p-8 text-center">
@@ -298,10 +390,6 @@ export function CinemaScene({
 
   const povDisabled = !activePovTransform;
   const focusgroupAttrs = { focusgroup: "toolbar wrap" } as Record<string, string>;
-
-  // Strictly <= 4 real-time lights (PRD Section 7): 1 hemisphere + 2 wall lights (4th RectAreaLight added in Phase 3)
-  const hemiIntensity = lightsOn ? 1.15 : 0.35;
-  const wallLightIntensity = lightsOn ? 24 : 5;
 
   return (
     <div
@@ -415,7 +503,7 @@ export function CinemaScene({
         <CinemaWebglBoundary onFallback={onFallbackTo2D}>
           <Canvas
             frameloop={isPaused ? "never" : "demand"}
-            dpr={lowTier ? [1, 1.25] : [1, Math.min(maxDpr, 2)]}
+            dpr={[1, qualityConfig.maxDpr]}
             camera={{
               fov: 46,
               near: 0.15,
@@ -430,28 +518,39 @@ export function CinemaScene({
           >
             <color attach="background" args={[CINEMA_3D_COLORS.background]} />
 
-            {/* 3 real-time lights (leaving 1 slot for Phase 3 RectAreaLight; max 4 total per PRD Section 7) */}
-            <hemisphereLight
-              args={[
-                CINEMA_3D_COLORS.hemisphereSky,
-                CINEMA_3D_COLORS.hemisphereGround,
-                hemiIntensity,
-              ]}
-            />
-            <pointLight
-              position={[-room.width / 2 + 1.2, room.height * 0.72, room.centerZ]}
-              intensity={wallLightIntensity}
-              distance={room.width * 1.6}
-              color={CINEMA_3D_COLORS.wallSconceWarm}
-            />
-            <pointLight
-              position={[room.width / 2 - 1.2, room.height * 0.72, room.centerZ]}
-              intensity={wallLightIntensity}
-              distance={room.width * 1.6}
-              color={CINEMA_3D_COLORS.wallSconceWarm}
+            {/* Automatic High / Medium / Low quality adaptation during active orbit (avoids false downgrades on idle demand frames) */}
+            {isOrbiting ? (
+              <PerformanceMonitor
+                ms={300}
+                iterations={6}
+                flipflops={3}
+                bounds={() => [26, 50]}
+                onDecline={handleDecline}
+                onIncline={handleIncline}
+                onFallback={handleFallbackTier}
+              />
+            ) : null}
+
+            {/* Strictly max 4 real-time lights + static baked ContactShadows (PRD Section 7) */}
+            <StudioLighting
+              room={room}
+              lightsOn={lightsOn}
+              enableContactShadows={qualityConfig.enableContactShadows}
             />
 
-            <StudioRoom room={room} tiers={tiers} cameraMode={cameraMode} lightsOn={lightsOn} />
+            <StudioRoom
+              room={room}
+              tiers={tiers}
+              cameraMode={cameraMode}
+              lightsOn={lightsOn}
+              textures={textures}
+              posterUrl={snapshot.movie.posterUrl}
+              movieTitle={snapshot.movie.title}
+              enableVideo={qualityConfig.enableVideo}
+              isPaused={isPaused}
+              reducedMotion={reducedMotion}
+              onMediaModeChange={setScreenMediaMode}
+            />
 
             <SeatInstances
               transforms={transforms}
@@ -459,6 +558,8 @@ export function CinemaScene({
               hoveredSeatId={hoveredSeatId}
               focusedSeatId={focusedSeatId}
               activeCategory={activeCategory}
+              detail={qualityConfig.seatDetail}
+              textures={textures}
               onHoverSeat={onHoverSeat}
               onClickSeat={onClickSeat}
             />
@@ -468,9 +569,17 @@ export function CinemaScene({
               poseVersion={poseVersion}
               mode={cameraMode}
               reducedMotion={reducedMotion}
+              onOrbitStateChange={setIsOrbiting}
             />
 
-            {showPerfHud ? <PerfReporter onMetrics={setPerfMetrics} /> : null}
+            <CinemaPostProcessing config={qualityConfig} lightsOn={lightsOn} />
+
+            {showPerfHud ? (
+              <PerfReporter
+                enablePostProcessing={qualityConfig.enablePostProcessing}
+                onMetrics={setPerfMetrics}
+              />
+            ) : null}
           </Canvas>
         </CinemaWebglBoundary>
 
@@ -529,8 +638,9 @@ export function CinemaScene({
             data-testid="cinema-perf-hud"
             className="pointer-events-none absolute right-3 top-3 border border-accent-lime/50 bg-bg/90 px-3 py-1.5 font-mono text-[11px] text-accent-lime backdrop-blur-sm"
           >
-            CALLS: {perfMetrics.calls} · TRIS: {perfMetrics.triangles.toLocaleString("id-ID")} ·
-            DPR: {perfMetrics.dpr}
+            TIER: {qualityConfig.label} · LAYAR: {screenMediaMode.toUpperCase()} · CALLS:{" "}
+            {perfMetrics.calls} · TRIS: {perfMetrics.triangles.toLocaleString("id-ID")} · DPR:{" "}
+            {perfMetrics.dpr}
           </div>
         ) : null}
 
