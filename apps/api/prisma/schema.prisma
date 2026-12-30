@@ -36,11 +36,6 @@ enum PaymentStatus {
   REFUNDED
 }
 
-enum EventType {
-  CONCERT
-  CINEMA
-}
-
 enum City {
   SURABAYA
   JAKARTA
@@ -96,69 +91,20 @@ model RefreshToken {
   @@index([familyId])
 }
 
+// Transactional 1-to-1 container bridged to Cinema Showtime (preserves Section/EventSeat/Booking/Payment/Ticket core)
 model Event {
-  id          String         @id @default(cuid())
-  slug        String         @unique
-  type        EventType      @default(CONCERT)
+  id          String    @id @default(cuid())
+  slug        String    @unique
   title       String
   venue       String
   startAt     DateTime
   endAt       DateTime
   description String
   bannerUrl   String?
-  published   Boolean        @default(false)
+  published   Boolean   @default(true)
   sections    Section[]
   bookings    Booking[]
-  artists     Artist[]
-  schedules   ScheduleSlot[]
-  faqs        FaqItem[]
   showtime    Showtime?
-
-  @@index([type, published])
-}
-
-model Artist {
-  id          String @id @default(cuid())
-  eventId     String
-  name        String
-  genre       String
-  stage       String
-  day         Int
-  timeSlot    String
-  imageUrl    String
-  accentColor String
-  bio         String
-  order       Int    @default(0)
-  event       Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
-
-  @@index([eventId])
-}
-
-model ScheduleSlot {
-  id         String  @id @default(cuid())
-  eventId    String
-  day        Int
-  dateLabel  String
-  startTime  String
-  endTime    String
-  stage      String
-  artistName String
-  genre      String
-  highlight  Boolean @default(false)
-  event      Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
-
-  @@index([eventId, day])
-}
-
-model FaqItem {
-  id       String @id @default(cuid())
-  eventId  String
-  question String
-  answer   String
-  order    Int    @default(0)
-  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
-
-  @@index([eventId])
 }
 
 model Section {

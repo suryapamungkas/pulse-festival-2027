@@ -1,6 +1,15 @@
 import "reflect-metadata";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BookingStatus, Role, SeatStatus } from "@prisma/client";
+import {
+  AgeRating,
+  BookingStatus,
+  CinemaSeatCategory,
+  City,
+  DayType,
+  Role,
+  SeatStatus,
+  StudioType,
+} from "@prisma/client";
 import { PrismaService } from "../infra/prisma.service";
 import { RedisService } from "../infra/redis.service";
 import { createMidtransSignature, MidtransService } from "../infra/midtrans.service";
@@ -22,6 +31,8 @@ describe("Mandatory Concurrency Suite (AGENTS.md 16.2 A–E)", () => {
   let adminService: AdminService;
 
   let testEventId: string;
+  let testCinemaId: string;
+  let testMovieId: string;
   let testUserId: string;
   let testStaffId: string;
   let testSeatIds: string[] = [];
@@ -63,25 +74,92 @@ describe("Mandatory Concurrency Suite (AGENTS.md 16.2 A–E)", () => {
     testUserId = user.id;
     testStaffId = staff.id;
 
+    // Ensure Surabaya Regular Mon-Thu pricing rule exists for pure PULSE Cinema booking engine
+    await prisma.cinemaPricingRule.upsert({
+      where: {
+        city_category_dayType: {
+          city: City.SURABAYA,
+          category: CinemaSeatCategory.REGULAR,
+          dayType: DayType.MON_THU,
+        },
+      },
+      update: {},
+      create: {
+        city: City.SURABAYA,
+        category: CinemaSeatCategory.REGULAR,
+        dayType: DayType.MON_THU,
+        price: 30_000,
+      },
+    });
+
+    const cinema = await prisma.cinema.create({
+      data: {
+        slug: `conc-cinema-${suffix}`,
+        name: "PULSE Cinema Concurrency Test",
+        city: City.SURABAYA,
+        address: "Jl. Uji Konkurensi No. 1",
+      },
+    });
+    testCinemaId = cinema.id;
+
+    const studio = await prisma.studio.create({
+      data: {
+        cinemaId: cinema.id,
+        name: "Studio Uji 1",
+        studioType: StudioType.REGULAR,
+        layoutConfig: { rows: [] },
+      },
+    });
+
+    const movie = await prisma.movie.create({
+      data: {
+        slug: `conc-movie-${suffix}`,
+        title: "Film Uji Konkurensi",
+        synopsis: "Fixture khusus pengujian konkurensi PULSE Cinema.",
+        genre: "Sci-Fi",
+        durationMinutes: 120,
+        ageRating: AgeRating.R13,
+        posterUrl: "/images/event-banner.jpg",
+        releaseYear: 2027,
+      },
+    });
+    testMovieId = movie.id;
+
+    // Thursday 2027-01-14 14:30 WIB (07:30 UTC) -> MON_THU
+    const startAt = new Date("2027-01-14T07:30:00.000Z");
+    const endAt = new Date("2027-01-14T09:30:00.000Z");
+
     const event = await prisma.event.create({
       data: {
-        slug: `conc-event-${suffix}`,
-        title: "Concurrency Test Event",
-        venue: "Test Arena",
-        startAt: new Date("2027-09-01T10:00:00.000Z"),
-        endAt: new Date("2027-09-01T20:00:00.000Z"),
-        description: "Event dedicated to concurrency verification.",
+        slug: `conc-cinema-showtime-${suffix}`,
+        title: movie.title,
+        venue: `${cinema.name} · ${studio.name}`,
+        startAt,
+        endAt,
+        description: movie.synopsis,
         published: true,
       },
     });
     testEventId = event.id;
 
+    await prisma.showtime.create({
+      data: {
+        eventId: event.id,
+        studioId: studio.id,
+        movieId: movie.id,
+        startAt,
+        endAt,
+        dayType: DayType.MON_THU,
+        serviceFee: 0,
+      },
+    });
+
     const section = await prisma.section.create({
       data: {
         eventId: event.id,
-        name: "TEST SECTION",
-        price: 500000,
-        color: "#C6FF3D",
+        name: "Reguler",
+        price: 30_000,
+        color: "#9B1C2E",
       },
     });
 
@@ -92,9 +170,11 @@ describe("Mandatory Concurrency Suite (AGENTS.md 16.2 A–E)", () => {
             sectionId: section.id,
             row: "Z",
             number: idx + 1,
-            x: idx * 20,
-            y: 100,
+            x: idx + 1,
+            y: 1,
             status: SeatStatus.AVAILABLE,
+            category: CinemaSeatCategory.REGULAR,
+            studioSeatKey: `Z${idx + 1}`,
           },
         }),
       ),
@@ -106,6 +186,12 @@ describe("Mandatory Concurrency Suite (AGENTS.md 16.2 A–E)", () => {
     if (testEventId) {
       await prisma.booking.deleteMany({ where: { eventId: testEventId } });
       await prisma.event.delete({ where: { id: testEventId } }).catch(() => undefined);
+    }
+    if (testCinemaId) {
+      await prisma.cinema.delete({ where: { id: testCinemaId } }).catch(() => undefined);
+    }
+    if (testMovieId) {
+      await prisma.movie.delete({ where: { id: testMovieId } }).catch(() => undefined);
     }
     if (testUserId) {
       await prisma.user.deleteMany({ where: { id: { in: [testUserId, testStaffId] } } });
@@ -277,7 +363,7 @@ describe("Mandatory Concurrency Suite (AGENTS.md 16.2 A–E)", () => {
         expect((rej.reason as ApiException).getStatus()).toBe(409);
       }
 
-      const sales = await adminService.getEventSales(testEventId);
+      const sales = await adminService.getShowtimeSales(testEventId);
       expect(sales.redisDegraded).toBe(true);
     } finally {
       redis.setForceDegradedForTest(false);

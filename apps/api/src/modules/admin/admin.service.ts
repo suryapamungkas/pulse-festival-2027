@@ -2,20 +2,25 @@ import { HttpStatus, Injectable } from "@nestjs/common";
 import { BookingStatus, SeatStatus } from "@prisma/client";
 import {
   ERROR_CODES,
+  formatWibTime,
+  toWibDateKey,
   type AdminOrderRow,
+  type AdminShowtimeItem,
   type CheckInInput,
   type CheckInResult,
-  type CreateEventInput,
-  type CreateSectionInput,
   type SalesAggregate,
-  type UpdateEventInput,
-  type UpdateSectionInput,
 } from "@pulse/shared";
 import { ApiException } from "@/common/api-exception";
 import { getEnv } from "@/infra/env";
 import { PrismaService } from "@/infra/prisma.service";
 import { RedisService } from "@/infra/redis.service";
 import { verifyTicket } from "@/infra/ticket-crypto";
+import {
+  mapPrismaAgeRating,
+  mapPrismaCity,
+  mapPrismaDayType,
+  mapPrismaStudioType,
+} from "@/modules/cinema/cinema-mappers";
 
 const WIB_HOUR_FORMATTER = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
@@ -40,255 +45,80 @@ export class AdminService {
     private readonly redis: RedisService,
   ) {}
 
-  private async findSectionOrThrow(eventId: string, sectionId: string) {
-    const section = await this.prisma.section.findFirst({
-      where: { id: sectionId, eventId },
-    });
-    if (!section) {
-      throw new ApiException(
-        ERROR_CODES.NOT_FOUND,
-        HttpStatus.NOT_FOUND,
-        "Section tidak ditemukan.",
-      );
-    }
-    return section;
-  }
-
-  async listAllEvents() {
-    const events = await this.prisma.event.findMany({
-      orderBy: { startAt: "asc" },
+  async listShowtimes(): Promise<AdminShowtimeItem[]> {
+    const showtimes = await this.prisma.showtime.findMany({
+      orderBy: [{ startAt: "asc" }, { studio: { cinema: { city: "asc" } } }],
       include: {
-        sections: {
+        movie: true,
+        studio: { include: { cinema: true } },
+        event: {
           include: {
-            _count: { select: { seats: true } },
+            _count: { select: { bookings: true } },
           },
         },
-        _count: { select: { bookings: true } },
       },
     });
 
-    return events.map((event) => ({
-      id: event.id,
-      slug: event.slug,
-      title: event.title,
-      venue: event.venue,
-      startAt: event.startAt.toISOString(),
-      endAt: event.endAt.toISOString(),
-      description: event.description,
-      bannerUrl: event.bannerUrl,
-      published: event.published,
-      bookingsCount: event._count.bookings,
-      sections: event.sections.map((s) => ({
-        id: s.id,
-        eventId: s.eventId,
-        name: s.name,
-        price: s.price,
-        color: s.color,
-        totalSeats: s._count.seats,
-      })),
-    }));
-  }
+    const eventIds = showtimes.map((st) => st.eventId);
+    const seatRows =
+      eventIds.length > 0
+        ? await this.prisma.eventSeat.findMany({
+            where: { section: { eventId: { in: eventIds } } },
+            select: { status: true, section: { select: { eventId: true } } },
+          })
+        : [];
 
-  async createEvent(input: CreateEventInput) {
-    const existing = await this.prisma.event.findUnique({ where: { slug: input.slug } });
-    if (existing) {
-      throw new ApiException(
-        ERROR_CODES.VALIDATION_FAILED,
-        HttpStatus.CONFLICT,
-        "Slug event sudah digunakan.",
-      );
+    const seatStats = new Map<string, { total: number; sold: number }>();
+    for (const seat of seatRows) {
+      const evId = seat.section.eventId;
+      const bucket = seatStats.get(evId) ?? { total: 0, sold: 0 };
+      bucket.total += 1;
+      if (seat.status === SeatStatus.SOLD) bucket.sold += 1;
+      seatStats.set(evId, bucket);
     }
 
-    const event = await this.prisma.event.create({
-      data: {
-        slug: input.slug,
-        title: input.title,
-        venue: input.venue,
-        startAt: new Date(input.startAt),
-        endAt: new Date(input.endAt),
-        description: input.description,
-        bannerUrl: input.bannerUrl ?? "/images/event-banner.jpg",
-        published: input.published ?? false,
-      },
+    return showtimes.map((st) => {
+      const stats = seatStats.get(st.eventId) ?? { total: 0, sold: 0 };
+      return {
+        id: st.id,
+        eventId: st.eventId,
+        movieTitle: st.movie.title,
+        ageRating: mapPrismaAgeRating(st.movie.ageRating),
+        cinemaName: st.studio.cinema.name,
+        city: mapPrismaCity(st.studio.cinema.city),
+        studioName: st.studio.name,
+        studioType: mapPrismaStudioType(st.studio.studioType),
+        startAt: st.startAt.toISOString(),
+        dateWib: toWibDateKey(st.startAt),
+        timeWib: formatWibTime(st.startAt),
+        dayType: mapPrismaDayType(st.dayType),
+        totalSeats: stats.total,
+        soldSeats: stats.sold,
+        bookingsCount: st.event._count.bookings,
+      };
     });
-
-    return {
-      ...event,
-      startAt: event.startAt.toISOString(),
-      endAt: event.endAt.toISOString(),
-    };
   }
 
-  async updateEvent(id: string, input: UpdateEventInput) {
-    const existing = await this.prisma.event.findUnique({ where: { id } });
-    if (!existing) {
-      throw new ApiException(ERROR_CODES.NOT_FOUND, HttpStatus.NOT_FOUND, "Event tidak ditemukan.");
-    }
-
-    const updated = await this.prisma.event.update({
-      where: { id },
-      data: {
-        ...(input.slug !== undefined ? { slug: input.slug } : {}),
-        ...(input.title !== undefined ? { title: input.title } : {}),
-        ...(input.venue !== undefined ? { venue: input.venue } : {}),
-        ...(input.startAt !== undefined ? { startAt: new Date(input.startAt) } : {}),
-        ...(input.endAt !== undefined ? { endAt: new Date(input.endAt) } : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.bannerUrl !== undefined ? { bannerUrl: input.bannerUrl } : {}),
-        ...(input.published !== undefined ? { published: input.published } : {}),
-      },
-    });
-
-    return {
-      ...updated,
-      startAt: updated.startAt.toISOString(),
-      endAt: updated.endAt.toISOString(),
-    };
-  }
-
-  async deleteEvent(id: string) {
-    const paidCount = await this.prisma.booking.count({
-      where: { eventId: id, status: BookingStatus.PAID },
-    });
-    if (paidCount > 0) {
-      throw new ApiException(
-        ERROR_CODES.VALIDATION_FAILED,
-        HttpStatus.CONFLICT,
-        "Event yang sudah memiliki transaksi lunas tidak dapat dihapus.",
-      );
-    }
-
-    await this.prisma.event.delete({ where: { id } });
-    return { deleted: true, id };
-  }
-
-  async listEventSections(eventId: string) {
+  async getShowtimeSales(eventId: string): Promise<SalesAggregate> {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
       include: {
-        sections: {
-          orderBy: { price: "desc" },
-          include: { _count: { select: { seats: true } } },
+        showtime: {
+          include: {
+            movie: true,
+            studio: { include: { cinema: true } },
+          },
         },
-      },
-    });
-    if (!event) {
-      throw new ApiException(ERROR_CODES.NOT_FOUND, HttpStatus.NOT_FOUND, "Event tidak ditemukan.");
-    }
-
-    return {
-      event: {
-        id: event.id,
-        title: event.title,
-        slug: event.slug,
-      },
-      sections: event.sections.map((s) => ({
-        id: s.id,
-        eventId: s.eventId,
-        name: s.name,
-        price: s.price,
-        color: s.color,
-        totalSeats: s._count.seats,
-      })),
-    };
-  }
-
-  async createSection(eventId: string, input: CreateSectionInput) {
-    const event = await this.prisma.event.findUnique({ where: { id: eventId } });
-    if (!event) {
-      throw new ApiException(ERROR_CODES.NOT_FOUND, HttpStatus.NOT_FOUND, "Event tidak ditemukan.");
-    }
-
-    const section = await this.prisma.section.create({
-      data: {
-        eventId,
-        name: input.name,
-        price: input.price,
-        color: input.color,
-      },
-    });
-
-    const rows = input.rows ?? 4;
-    const seatsPerRow = input.seatsPerRow ?? 15;
-    const offsetX = input.offsetX ?? 160;
-    const offsetY = input.offsetY ?? 740;
-    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-    const seatData: Array<{
-      sectionId: string;
-      row: string;
-      number: number;
-      x: number;
-      y: number;
-    }> = [];
-
-    for (let r = 0; r < rows; r++) {
-      const rowLabel =
-        r < alphabet.length
-          ? alphabet[r]!
-          : `${alphabet[Math.floor(r / 26) - 1] ?? "A"}${alphabet[r % 26]!}`;
-      for (let num = 1; num <= seatsPerRow; num++) {
-        seatData.push({
-          sectionId: section.id,
-          row: rowLabel,
-          number: num,
-          x: offsetX + (num - 1) * 18,
-          y: offsetY + r * 18,
-        });
-      }
-    }
-
-    if (seatData.length > 0) {
-      await this.prisma.eventSeat.createMany({ data: seatData });
-    }
-
-    return {
-      ...section,
-      totalSeats: seatData.length,
-    };
-  }
-
-  async updateSection(eventId: string, sectionId: string, input: UpdateSectionInput) {
-    await this.findSectionOrThrow(eventId, sectionId);
-
-    return this.prisma.section.update({
-      where: { id: sectionId },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.price !== undefined ? { price: input.price } : {}),
-        ...(input.color !== undefined ? { color: input.color } : {}),
-      },
-    });
-  }
-
-  async deleteSection(eventId: string, sectionId: string) {
-    await this.findSectionOrThrow(eventId, sectionId);
-
-    const soldSeats = await this.prisma.eventSeat.count({
-      where: { sectionId, status: SeatStatus.SOLD },
-    });
-    if (soldSeats > 0) {
-      throw new ApiException(
-        ERROR_CODES.VALIDATION_FAILED,
-        HttpStatus.CONFLICT,
-        "Section dengan kursi terjual tidak dapat dihapus.",
-      );
-    }
-
-    await this.prisma.section.delete({ where: { id: sectionId } });
-    return { deleted: true, id: sectionId };
-  }
-
-  async getEventSales(eventId: string): Promise<SalesAggregate> {
-    const event = await this.prisma.event.findUnique({
-      where: { id: eventId },
-      include: {
         sections: { orderBy: { price: "desc" } },
       },
     });
 
     if (!event) {
-      throw new ApiException(ERROR_CODES.NOT_FOUND, HttpStatus.NOT_FOUND, "Event tidak ditemukan.");
+      throw new ApiException(
+        ERROR_CODES.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        "Jadwal tayang tidak ditemukan.",
+      );
     }
 
     const [paidBookings, seats, heldSet, checkedInCount] = await Promise.all([
@@ -347,9 +177,13 @@ export class AdminService {
       }
     }
 
+    const displayTitle = event.showtime
+      ? `${event.showtime.movie.title} · ${event.showtime.studio.cinema.name} (${event.showtime.studio.name} · ${formatWibTime(event.showtime.startAt)})`
+      : event.title;
+
     return {
       eventId: event.id,
-      eventTitle: event.title,
+      eventTitle: displayTitle,
       totalRevenue,
       totalPaidBookings: paidBookings.length,
       totalTicketsSold,
@@ -446,7 +280,7 @@ export class AdminService {
       throw new ApiException(
         ERROR_CODES.INVALID_SIGNATURE,
         HttpStatus.UNAUTHORIZED,
-        "QR tiket ini bukan untuk event yang sedang dipindai.",
+        "QR tiket ini bukan untuk jadwal tayang yang sedang dipindai.",
       );
     }
 
@@ -465,7 +299,7 @@ export class AdminService {
 
       return {
         status: "VALID",
-        message: "Tiket valid! Silakan persilakan pengunjung masuk.",
+        message: "Tiket valid! Silakan persilakan penonton masuk studio.",
         ticketId: verified.ticketId,
         holderName: detail?.bookingSeat.booking.user.name,
         sectionName: detail?.bookingSeat.eventSeat.section.name,

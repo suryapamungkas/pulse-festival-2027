@@ -43,50 +43,6 @@ export const cinemaCatalogQuerySchema = z.object({
     .optional(),
 });
 
-export const createEventSchema = z.object({
-  slug: z
-    .string()
-    .trim()
-    .min(3, "Slug minimal 3 karakter.")
-    .max(80)
-    .regex(/^[a-z0-9-]+$/, "Slug hanya boleh huruf kecil, angka, dan tanda hubung."),
-  title: z.string().trim().min(3, "Judul event minimal 3 karakter.").max(120),
-  venue: z.string().trim().min(3, "Venue wajib diisi.").max(160),
-  startAt: z.string().datetime({ message: "Format tanggal mulai harus ISO UTC." }),
-  endAt: z.string().datetime({ message: "Format tanggal selesai harus ISO UTC." }),
-  description: z.string().trim().min(10, "Deskripsi minimal 10 karakter.").max(2000),
-  bannerUrl: z.string().trim().optional().nullable(),
-  published: z.boolean().optional().default(false),
-});
-
-export const updateEventSchema = createEventSchema.partial();
-
-export const createSectionSchema = z.object({
-  name: z.string().trim().min(2, "Nama section minimal 2 karakter.").max(60),
-  price: z
-    .number()
-    .int("Harga harus bilangan bulat Rupiah.")
-    .min(10000, "Harga minimal Rp 10.000."),
-  color: z
-    .string()
-    .trim()
-    .regex(/^#[0-9A-Fa-f]{6}$/, "Warna harus format hex 6 digit."),
-  rows: z.number().int().min(1).max(40).optional(),
-  seatsPerRow: z.number().int().min(1).max(60).optional(),
-  offsetX: z.number().optional(),
-  offsetY: z.number().optional(),
-});
-
-export const updateSectionSchema = z.object({
-  name: z.string().trim().min(2).max(60).optional(),
-  price: z.number().int().min(10000).optional(),
-  color: z
-    .string()
-    .trim()
-    .regex(/^#[0-9A-Fa-f]{6}$/)
-    .optional(),
-});
-
 export const checkInSchema = z.object({
   token: z.string().trim().min(10, "Token QR tidak valid."),
   eventId: z.string().trim().min(1, "ID event scanner wajib dipilih."),
@@ -114,9 +70,5 @@ export const cursorQuerySchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
-export type CreateEventInput = z.infer<typeof createEventSchema>;
-export type UpdateEventInput = z.infer<typeof updateEventSchema>;
-export type CreateSectionInput = z.infer<typeof createSectionSchema>;
-export type UpdateSectionInput = z.infer<typeof updateSectionSchema>;
 export type CheckInInput = z.infer<typeof checkInSchema>;
 export type MidtransWebhookInput = z.infer<typeof midtransWebhookSchema>;

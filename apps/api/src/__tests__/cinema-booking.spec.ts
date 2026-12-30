@@ -342,4 +342,32 @@ describe("Cinema mappers & server-side cinema booking rules (Fase 1)", () => {
     });
     expect(redisMock.holdSeats).not.toHaveBeenCalled();
   });
+
+  it("rejects bookings for non-showtime legacy events cleanly with 404", async () => {
+    const { service, redisMock } = createBookingsHarness({
+      seats: [
+        {
+          id: "seat_legacy",
+          sectionId: "sec_1",
+          row: "A",
+          number: 1,
+          status: SeatStatus.AVAILABLE,
+          category: null,
+          pairId: null,
+          section: { id: "sec_1", name: "Legacy", color: "#FFFFFF", price: 100_000 },
+        },
+      ],
+      showtime: null,
+    });
+
+    await expect(
+      service.createBooking("user_1", {
+        eventId: "evt_legacy_concert",
+        seatIds: ["seat_legacy"],
+      }),
+    ).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(redisMock.holdSeats).not.toHaveBeenCalled();
+  });
 });

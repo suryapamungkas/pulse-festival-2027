@@ -3,7 +3,6 @@ import {
   CinemaSeatCategory as PrismaCinemaSeatCategory,
   City as PrismaCity,
   DayType as PrismaDayType,
-  EventType,
   Prisma,
   PrismaClient,
   SeatStatus,
@@ -344,7 +343,6 @@ export async function seedCinemaData(prisma: PrismaClient) {
       const bridgedEvent = await prisma.event.upsert({
         where: { slug: eventSlug },
         update: {
-          type: EventType.CINEMA,
           title: movie.title,
           venue: `${cinema.name} · ${studio.name}`,
           startAt,
@@ -355,7 +353,6 @@ export async function seedCinemaData(prisma: PrismaClient) {
         },
         create: {
           slug: eventSlug,
-          type: EventType.CINEMA,
           title: movie.title,
           venue: `${cinema.name} · ${studio.name}`,
           startAt,

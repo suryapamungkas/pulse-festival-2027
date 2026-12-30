@@ -151,6 +151,24 @@ export interface CinemaShowtimeDto {
   availableSeats: number;
 }
 
+export interface AdminShowtimeItem {
+  id: string;
+  eventId: string;
+  movieTitle: string;
+  ageRating: AgeRating;
+  cinemaName: string;
+  city: City;
+  studioName: string;
+  studioType: StudioType;
+  startAt: string;
+  dateWib: string;
+  timeWib: string;
+  dayType: DayType;
+  totalSeats: number;
+  soldSeats: number;
+  bookingsCount: number;
+}
+
 export interface CinemaCatalogResponse {
   cities: ReadonlyArray<{ id: City; label: string }>;
   selectedCity: City | null;
