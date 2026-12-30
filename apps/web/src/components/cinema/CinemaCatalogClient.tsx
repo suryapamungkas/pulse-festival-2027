@@ -105,6 +105,29 @@ export function CinemaCatalogClient({
     });
   }, [catalog.showtimes, selectedCinemaId, selectedDate]);
 
+  const activeDayType = React.useMemo(() => {
+    const match = availableDates.find((d) => d.dateWib === selectedDate);
+    return match?.dayType ?? "mon_thu";
+  }, [availableDates, selectedDate]);
+
+  const cityTariffSummary = React.useMemo(() => {
+    const categories = [
+      { id: "regular", label: "Reguler", suffix: "" },
+      { id: "sweetbox", label: "Sweetbox", suffix: " / pasang" },
+      { id: "premiere", label: "Premiere", suffix: "" },
+    ] as const;
+
+    return categories.map((cat) => {
+      const rule = catalog.pricingRules.find(
+        (r) => r.city === city && r.category === cat.id && r.dayType === activeDayType,
+      );
+      return {
+        ...cat,
+        price: rule?.price ?? 0,
+      };
+    });
+  }, [catalog.pricingRules, city, activeDayType]);
+
   return (
     <div className="min-h-dvh bg-bg pb-24">
       <section className="border-b border-border bg-bg-elevated px-4 py-10 sm:px-6 lg:px-8">
@@ -208,6 +231,27 @@ export function CinemaCatalogClient({
                   {DAY_LABELS[d.dayType] ?? d.dayType}
                 </span>
               </button>
+            ))}
+          </div>
+
+          {/* Live City & Day-Type Tariff Strip (AC-01: updates immediately on city/date switch without reload) */}
+          <div
+            data-testid="cinema-city-tariffs"
+            className="mt-5 grid gap-2.5 border border-border bg-bg/70 p-3.5 sm:grid-cols-3"
+          >
+            {cityTariffSummary.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-baseline justify-between border border-border/70 bg-bg-elevated px-3.5 py-2.5"
+              >
+                <span className="font-mono text-[11px] uppercase tracking-wider text-fg-muted">
+                  {item.label} ({DAY_LABELS[activeDayType] ?? activeDayType})
+                </span>
+                <span className="font-mono text-sm font-bold text-accent-lime">
+                  {formatRupiah(item.price)}
+                  {item.suffix}
+                </span>
+              </div>
             ))}
           </div>
         </div>

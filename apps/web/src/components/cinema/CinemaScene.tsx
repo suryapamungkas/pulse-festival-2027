@@ -5,7 +5,7 @@ import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import type * as THREE from "three";
 import { AlertTriangle, Compass, Eye, Monitor, Orbit, RotateCcw } from "lucide-react";
-import { formatRupiah, type Category, type CinemaShowtimeSeatsSnapshot } from "@pulse/shared";
+import type { Category, CinemaShowtimeSeatsSnapshot } from "@pulse/shared";
 import { useDeviceCapability } from "@/hooks/useDeviceCapability";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { Button } from "@/components/ui/Button";
@@ -32,6 +32,7 @@ import { createCinemaTextureBundle } from "./cinema-textures";
 import { CinemaPostProcessing } from "./CinemaPostProcessing";
 import type { ScreenMediaMode } from "./ScreenVideo";
 import { SeatInstances } from "./SeatInstances";
+import { SeatTooltip } from "./SeatTooltip";
 import { StudioLighting } from "./StudioLighting";
 import { StudioRoom } from "./StudioRoom";
 
@@ -600,31 +601,13 @@ export function CinemaScene({
             </p>
           </div>
         ) : inspectSeat ? (
-          <div className="pointer-events-none absolute left-3 top-3 border border-border bg-bg/92 px-3.5 py-2.5 font-mono text-xs backdrop-blur-md">
-            <p className="font-bold uppercase text-accent-lime">
-              {CATEGORY_LABELS[inspectSeat.seat.category]}
-              {inspectSeat.seat.pairId ? ` (${inspectSeat.seat.pairId})` : ""}
-            </p>
-            <p className="mt-0.5 text-fg">
-              Baris {inspectSeat.seat.row} · Kursi {inspectSeat.seat.number} ·{" "}
-              <span className="uppercase">
-                {selectedSet.has(inspectSeat.seat.id)
-                  ? "Dipilih"
-                  : inspectSeat.seat.status === "available"
-                    ? "Tersedia"
-                    : inspectSeat.seat.status === "locked"
-                      ? "Dikunci orang lain"
-                      : inspectSeat.seat.status === "sold"
-                        ? "Terjual"
-                        : "Nonaktif"}
-              </span>
-            </p>
-            <p className="mt-0.5 text-fg-muted">
-              {formatRupiah(inspectSeat.seat.displayPrice)}
-              {inspectSeat.seat.category === "sweetbox" ? " / pasang" : ""} ·{" "}
-              {inspectSeat.distanceToScreen} m · {inspectSeat.comfort.label}
-            </p>
-          </div>
+          <SeatTooltip
+            variant="overlay"
+            seat={inspectSeat.seat}
+            isSelected={selectedSet.has(inspectSeat.seat.id)}
+            distanceToScreen={inspectSeat.distanceToScreen}
+            comfort={inspectSeat.comfort}
+          />
         ) : (
           <div className="pointer-events-none absolute left-3 top-3 hidden items-center gap-2 border border-border bg-bg/85 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-fg-muted backdrop-blur-sm sm:inline-flex">
             <Compass className="h-3.5 w-3.5 text-accent-lime" aria-hidden="true" />

@@ -34,6 +34,7 @@ interface CinemaSelectionState {
     ok: boolean;
     reason?: "LIMIT" | "UNAVAILABLE" | "INCOMPLETE_PAIR";
   };
+  setSelectedSeats: (seatIds: string[]) => void;
   clearSelection: () => void;
   applyStatusBatch: (updates: Array<{ seatId: string; status: CinemaSeatStatus }>) => string[];
   applySnapshot: (lockedIds: string[], soldIds: string[]) => string[];
@@ -92,6 +93,14 @@ export const useSeatSelection = create<CinemaSelectionState>((set, get) => ({
       set({ selectedSeatIds: res.nextSelectedIds });
     }
     return { ok: res.ok, reason: res.reason };
+  },
+
+  setSelectedSeats: (seatIds) => {
+    const state = get();
+    const valid = seatIds
+      .filter((id) => state.seatsById[id]?.status === "available")
+      .slice(0, state.maxSeats);
+    set({ selectedSeatIds: valid });
   },
 
   clearSelection: () => set({ selectedSeatIds: [] }),

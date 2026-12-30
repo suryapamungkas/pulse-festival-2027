@@ -28,7 +28,7 @@ import { RealtimeGateway } from "@/modules/realtime/realtime.gateway";
 import { BookingExpiryService } from "./booking-expiry.service";
 
 const BOOKING_DETAIL_INCLUDE = {
-  event: true,
+  event: { include: { showtime: { select: { id: true } } } },
   seats: { include: { eventSeat: { include: { section: true } } } },
   payment: true,
 } satisfies Prisma.BookingInclude;
@@ -61,6 +61,7 @@ export class BookingsService implements OnModuleInit {
       id: booking.id,
       userId: booking.userId,
       eventId: booking.eventId,
+      showtimeId: booking.event.showtime?.id ?? null,
       eventSlug: booking.event.slug,
       eventTitle: booking.event.title,
       eventVenue: booking.event.venue,
@@ -213,6 +214,16 @@ export class BookingsService implements OnModuleInit {
         priceBySeatId.set(seat.id, seat.section.price);
       }
       total = calculateSeatsTotal(seats.map((s) => s.section.price));
+    }
+
+    // Reject client-tampered totals explicitly (AC-12: server is sole source of truth for pricing)
+    if (input.expectedTotal !== undefined && input.expectedTotal !== total) {
+      throw new ApiException(
+        ERROR_CODES.VALIDATION_FAILED,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        "Harga yang dikirim klien tidak sesuai tarif resmi server.",
+        { expectedTotal: input.expectedTotal, serverTotal: total },
+      );
     }
 
     const bookingId = `bk_${randomUUID().replace(/-/g, "").slice(0, 20)}`;

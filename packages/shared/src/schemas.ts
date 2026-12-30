@@ -21,15 +21,19 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Kata sandi wajib diisi."),
 });
 
-export const createBookingSchema = z.object({
-  eventId: z.string().min(1, "ID event wajib diisi."),
-  seatIds: z
-    .array(z.string().min(1))
-    .min(1, "Pilih minimal 1 kursi.")
-    .max(MAX_SEATS_PER_BOOKING, `Maksimal ${MAX_SEATS_PER_BOOKING} kursi per pemesanan.`)
-    .refine((ids) => new Set(ids).size === ids.length, "Daftar kursi mengandung duplikat."),
-  ageConfirmed: z.boolean().optional(),
-});
+export const createBookingSchema = z
+  .object({
+    eventId: z.string().min(1, "ID event wajib diisi."),
+    seatIds: z
+      .array(z.string().min(1))
+      .min(1, "Pilih minimal 1 kursi.")
+      .max(MAX_SEATS_PER_BOOKING, `Maksimal ${MAX_SEATS_PER_BOOKING} kursi per pemesanan.`)
+      .refine((ids) => new Set(ids).size === ids.length, "Daftar kursi mengandung duplikat."),
+    ageConfirmed: z.boolean().optional(),
+    /** Optional client total verified strictly against server tariff (AC-12). */
+    expectedTotal: z.number().int().nonnegative().optional(),
+  })
+  .strict();
 
 export const cinemaCatalogQuerySchema = z.object({
   city: z.enum(["surabaya", "jakarta"]).optional(),

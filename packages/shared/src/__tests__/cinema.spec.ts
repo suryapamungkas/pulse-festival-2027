@@ -7,14 +7,18 @@ import {
   createPremiereStudioTemplate,
   createRegularStudioTemplate,
   DEFAULT_CINEMA_PRICING_RULES,
+  detectStrandedSingleSeat,
+  recommendBestCinemaSeats,
   requiresAgeConfirmation,
   resolveCinemaCategoryPrice,
   resolveCinemaSeatUnitPrice,
   resolveDayType,
   toggleCinemaSeatSelection,
   validateSweetboxPairSelection,
+  type CinemaShowtimeSeatDto,
   type PairAwareSeat,
 } from "../cinema";
+import { createBookingSchema } from "../schemas";
 
 describe("@pulse/shared cinema pricing, layouts, sweetbox & viewing angle", () => {
   it("classifies WIB weekday, Friday, weekend, and configurable holidays accurately", () => {
@@ -195,5 +199,77 @@ describe("@pulse/shared cinema pricing, layouts, sweetbox & viewing angle", () =
     const back = computeViewingComfort(12, 19);
     expect(back.viewingAngleDeg).toBeLessThan(40);
     expect(back.label).toBe("Jauh");
+  });
+
+  it("recommends contiguous seats in the Nyaman center zone without crossing the aisle (FR-13) and detects stranded single seats (FR-14)", () => {
+    const layout = buildStudioLayoutFromConfig(
+      createRegularStudioTemplate("std_sby_reg", "cin_sby_pusat"),
+    );
+
+    const seats: CinemaShowtimeSeatDto[] = layout.rows.flatMap((row) =>
+      row.seats.map((ls) => ({
+        id: `seat_${ls.id}`,
+        seatKey: ls.id,
+        sectionId: `sec_${ls.category}`,
+        row: row.label,
+        number: ls.number,
+        indexFromScreen: row.indexFromScreen,
+        isStepFree: Boolean(row.isStepFree),
+        x: ls.x,
+        category: ls.category,
+        pairId: ls.pairId,
+        status: "available",
+        unitPrice: 30_000,
+        displayPrice: ls.category === "sweetbox" ? 80_000 : 30_000,
+      })),
+    );
+
+    // Recommend 3 adjacent seats: must land in Nyaman zone, contiguous, same side of aisle
+    const rec3 = recommendBestCinemaSeats(layout, seats, 3);
+    expect(rec3).not.toBeNull();
+    expect(rec3!.seatIds).toHaveLength(3);
+    expect(rec3!.comfortLabel).toBe("Nyaman");
+    const recSeats = rec3!.seatIds.map((id) => seats.find((s) => s.id === id)!);
+    const sameSide = recSeats.every((s) => Math.sign(s.x) === Math.sign(recSeats[0]!.x));
+    expect(sameSide).toBe(true);
+
+    // Sweetbox recommendation requires even count (complete pair)
+    expect(recommendBestCinemaSeats(layout, seats, 3, "sweetbox")).toBeNull();
+    const recSb = recommendBestCinemaSeats(layout, seats, 2, "sweetbox");
+    expect(recSb).not.toBeNull();
+    expect(recSb!.seatIds).toHaveLength(2);
+    const sbPairIds = new Set(recSb!.seatIds.map((id) => seats.find((s) => s.id === id)!.pairId));
+    expect(sbPairIds.size).toBe(1);
+
+    // FR-14: Selecting F2 leaves F1 stranded against wall edge -> detected!
+    expect(detectStrandedSingleSeat(layout, seats, ["seat_F2"])).toEqual(["F1"]);
+    // Selecting F1 + F2 cleanly from wall edge -> zero stranded seats!
+    expect(detectStrandedSingleSeat(layout, seats, ["seat_F1", "seat_F2"])).toEqual([]);
+    // Sweetbox row never triggers stranded-seat warning
+    expect(detectStrandedSingleSeat(layout, seats, ["seat_L3", "seat_L4"])).toEqual([]);
+  });
+
+  it("strictly rejects client-tampered price fields in createBookingSchema (AC-12)", () => {
+    const tamperedTotal = createBookingSchema.safeParse({
+      eventId: "evt_cin_1",
+      seatIds: ["seat_1"],
+      total: 1,
+    });
+    expect(tamperedTotal.success).toBe(false);
+
+    const tamperedPrice = createBookingSchema.safeParse({
+      eventId: "evt_cin_1",
+      seatIds: ["seat_1"],
+      price: 500,
+    });
+    expect(tamperedPrice.success).toBe(false);
+
+    const clean = createBookingSchema.safeParse({
+      eventId: "evt_cin_1",
+      seatIds: ["seat_1"],
+      ageConfirmed: true,
+      expectedTotal: 30_000,
+    });
+    expect(clean.success).toBe(true);
   });
 });

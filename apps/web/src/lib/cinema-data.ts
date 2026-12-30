@@ -6,7 +6,7 @@ import {
 } from "./cinema-showcase-fallback";
 
 function isUnconfiguredProductionLocalhost(): boolean {
-  return process.env.NODE_ENV === "production" && isLocalHostname(INTERNAL_API_URL);
+  return Boolean(process.env.VERCEL) && isLocalHostname(INTERNAL_API_URL);
 }
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

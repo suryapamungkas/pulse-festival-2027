@@ -3,16 +3,20 @@
 import * as React from "react";
 import { Lock } from "lucide-react";
 import {
+  computeViewingComfort,
   formatRupiah,
   type Category,
   type CinemaShowtimeSeatDto,
   type StudioLayout,
 } from "@pulse/shared";
+import { SeatTooltip } from "./SeatTooltip";
 
 interface SeatGrid2DProps {
   layout: StudioLayout;
   seats: CinemaShowtimeSeatDto[];
   selectedSeatIds: string[];
+  hoveredSeatId: string | null;
+  focusedSeatId: string | null;
   activeCategory: Category | "all";
   onToggleSeat: (seatId: string) => void;
   onFocusSeat: (seatId: string | null) => void;
@@ -39,6 +43,8 @@ export function SeatGrid2D({
   layout,
   seats,
   selectedSeatIds,
+  hoveredSeatId,
+  focusedSeatId,
   activeCategory,
   onToggleSeat,
   onFocusSeat,
@@ -52,8 +58,27 @@ export function SeatGrid2D({
     return map;
   }, [seats]);
 
+  const seatById = React.useMemo(() => {
+    const map = new Map<string, CinemaShowtimeSeatDto>();
+    for (const s of seats) {
+      map.set(s.id, s);
+    }
+    return map;
+  }, [seats]);
+
   const selectedSet = React.useMemo(() => new Set(selectedSeatIds), [selectedSeatIds]);
   const btnRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  const inspectedSeat = React.useMemo(() => {
+    const targetId = hoveredSeatId ?? focusedSeatId;
+    if (!targetId) return null;
+    const seat = seatById.get(targetId);
+    if (!seat) return null;
+    const z = layout.firstRowDistance + seat.indexFromScreen * layout.rowPitch;
+    const distanceToScreen = Number(Math.hypot(seat.x, z).toFixed(2));
+    const comfort = computeViewingComfort(layout.screen.width, distanceToScreen);
+    return { seat, distanceToScreen, comfort };
+  }, [hoveredSeatId, focusedSeatId, seatById, layout]);
 
   const rowsWithSeats = React.useMemo(() => {
     return layout.rows.map((row) => ({
@@ -92,6 +117,24 @@ export function SeatGrid2D({
 
   return (
     <div className="border border-border bg-bg-elevated p-4 sm:p-5">
+      {/* Live FR-06 seat tooltip bar on hover or keyboard focus */}
+      {inspectedSeat ? (
+        <SeatTooltip
+          variant="bar"
+          seat={inspectedSeat.seat}
+          isSelected={selectedSet.has(inspectedSeat.seat.id)}
+          distanceToScreen={inspectedSeat.distanceToScreen}
+          comfort={inspectedSeat.comfort}
+        />
+      ) : (
+        <div className="mb-4 flex items-center justify-between border border-dashed border-border bg-bg/60 px-3.5 py-2 font-mono text-[11px] text-fg-muted">
+          <span>
+            Arahkan kursor atau fokus keyboard ke kursi untuk melihat harga, jarak layar, dan
+            kenyamanan pandang.
+          </span>
+        </div>
+      )}
+
       {/* Screen bar */}
       <div className="mx-auto mb-6 max-w-2xl text-center">
         <div className="mx-auto h-2 w-4/5 bg-accent-lime/70 shadow-[0_6px_24px_var(--glow-lime)]" />

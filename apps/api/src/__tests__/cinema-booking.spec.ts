@@ -95,6 +95,7 @@ function createBookingsHarness(opts: {
                 title: "Test Film",
                 venue: "PULSE Cinema",
                 startAt: opts.showtime?.startAt ?? new Date(),
+                showtime: opts.showtime ? { id: opts.showtime.id } : null,
               },
               seats: opts.seats.map((s, idx) => ({
                 id: `bs_${idx}`,
@@ -292,8 +293,53 @@ describe("Cinema mappers & server-side cinema booking rules (Fase 1)", () => {
     });
 
     expect(booking.total).toBe(225_000);
+    expect(booking.showtimeId).toBe("st_jkt");
     expect(booking.seats.map((s) => s.priceAtBook).sort((a, b) => a - b)).toEqual([
       65_000, 80_000, 80_000,
     ]);
+  });
+
+  it("rejects mismatched client expectedTotal before locking seats (AC-12)", async () => {
+    const { service, redisMock } = createBookingsHarness({
+      seats: [
+        {
+          id: "seat_c8",
+          sectionId: "sec_reg",
+          row: "C",
+          number: 8,
+          status: SeatStatus.AVAILABLE,
+          category: PrismaCinemaSeatCategory.REGULAR,
+          pairId: null,
+          section: { id: "sec_reg", name: "Reguler", color: "#9B1C2E", price: 30_000 },
+        },
+      ],
+      showtime: {
+        id: "st_sby",
+        eventId: "evt_sby",
+        startAt: new Date("2027-01-14T07:30:00.000Z"), // Thu WIB -> Rp 30.000
+        serviceFee: 0,
+        movie: { ageRating: PrismaAgeRating.R13 },
+        studio: { cinema: { city: PrismaCity.SURABAYA } },
+      },
+      pricingRules: [
+        {
+          city: PrismaCity.SURABAYA,
+          category: PrismaCinemaSeatCategory.REGULAR,
+          dayType: PrismaDayType.MON_THU,
+          price: 30_000,
+        },
+      ],
+    });
+
+    await expect(
+      service.createBooking("user_1", {
+        eventId: "evt_sby",
+        seatIds: ["seat_c8"],
+        expectedTotal: 1_000, // tampered low price from client!
+      }),
+    ).rejects.toMatchObject({
+      status: 422,
+    });
+    expect(redisMock.holdSeats).not.toHaveBeenCalled();
   });
 });

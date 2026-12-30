@@ -6,20 +6,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   Box,
-  Eye,
   Grid2x2,
   Lamp,
   Layers,
   MapPin,
-  ShieldAlert,
-  Ticket,
-  Trash2,
+  Radio,
+  Sparkles,
+  WifiOff,
 } from "lucide-react";
 import {
   calculateCinemaBookingTotal,
+  detectStrandedSingleSeat,
   formatRupiah,
+  recommendBestCinemaSeats,
   requiresAgeConfirmation,
   type BookingDetail,
   type Category,
@@ -28,10 +28,12 @@ import {
 } from "@pulse/shared";
 import { apiFetch, ApiClientError } from "@/lib/api-client";
 import { useDeviceCapability } from "@/hooks/useDeviceCapability";
+import { formatConflictEvictionMessage, useSeatRealtime } from "@/hooks/useSeatRealtime";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSeatSelection } from "@/stores/useSeatSelection";
 import { useToastStore } from "@/stores/toast-store";
 import { Button } from "@/components/ui/Button";
+import { BookingSummary, type CinemaSummaryEntry } from "./BookingSummary";
 import type { CinemaCameraPreset } from "./cinema-geometry";
 import { SeatGrid2D } from "./SeatGrid2D";
 
@@ -84,10 +86,12 @@ export function CinemaSeatMapExperience({
   const activeCategory = useSeatSelection((s) => s.activeCategory);
   const focusedSeatId = useSeatSelection((s) => s.focusedSeatId);
   const hoveredSeatId = useSeatSelection((s) => s.hoveredSeatId);
+  const connectionStatus = useSeatSelection((s) => s.connectionStatus);
   const setActiveCategory = useSeatSelection((s) => s.setActiveCategory);
   const setFocusedSeat = useSeatSelection((s) => s.setFocusedSeat);
   const setHoveredSeat = useSeatSelection((s) => s.setHoveredSeat);
   const toggleSeat = useSeatSelection((s) => s.toggleSeat);
+  const setSelectedSeats = useSeatSelection((s) => s.setSelectedSeats);
   const clearSelection = useSeatSelection((s) => s.clearSelection);
 
   const [viewMode, setViewMode] = React.useState<"category" | "2d" | "3d">("3d");
@@ -96,6 +100,9 @@ export function CinemaSeatMapExperience({
   const [povRequestNonce, setPovRequestNonce] = React.useState(0);
   const [ageConfirmed, setAgeConfirmed] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [recommendCount, setRecommendCount] = React.useState<number>(2);
+  // PRD FR-14: Stranded single-seat warning is OFF by default
+  const [warnStrandedSeat, setWarnStrandedSeat] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     hydrate(
@@ -105,6 +112,13 @@ export function CinemaSeatMapExperience({
       initialSnapshot.maxSeatsPerBooking,
     );
   }, [initialSnapshot, hydrate]);
+
+  // Live Socket.IO subscription & automatic conflict eviction (FR-07, AC-04, AC-06, AC-07)
+  useSeatRealtime({
+    showtimeId: initialSnapshot.showtimeId,
+    eventId: initialSnapshot.eventId,
+    enabled: !showcaseMode,
+  });
 
   // Default to 2D when WebGL is unsupported or on low-end mobile devices (PRD Section 9 & FR-10)
   React.useEffect(() => {
@@ -145,16 +159,9 @@ export function CinemaSeatMapExperience({
   );
 
   // Group sweetbox pairs cleanly for summary display while preserving exact seat count
-  const summaryEntries = React.useMemo(() => {
+  const summaryEntries: CinemaSummaryEntry[] = React.useMemo(() => {
     const seenPairs = new Set<string>();
-    const entries: Array<{
-      key: string;
-      seatId: string;
-      label: string;
-      subLabel: string;
-      price: number;
-      category: Category;
-    }> = [];
+    const entries: CinemaSummaryEntry[] = [];
 
     for (const seat of selectedSeats) {
       if (seat.category === "sweetbox" && seat.pairId) {
@@ -187,6 +194,11 @@ export function CinemaSeatMapExperience({
     initialSnapshot.serviceFee,
   );
 
+  const strandedSeatKeys = React.useMemo(() => {
+    if (!warnStrandedSeat) return [];
+    return detectStrandedSingleSeat(initialSnapshot.studio.layout, allSeats, selectedSeatIds);
+  }, [warnStrandedSeat, initialSnapshot.studio.layout, allSeats, selectedSeatIds]);
+
   const needsAgeCheck = requiresAgeConfirmation(initialSnapshot.movie.ageRating);
 
   const handleToggleSeat = React.useCallback(
@@ -210,6 +222,44 @@ export function CinemaSeatMapExperience({
     },
     [toggleSeat, pushToast, initialSnapshot.maxSeatsPerBooking],
   );
+
+  // FR-13: Recommend contiguous seats in the comfortable viewing zone closest to center
+  const handleRecommendSeats = React.useCallback(() => {
+    const rec = recommendBestCinemaSeats(
+      initialSnapshot.studio.layout,
+      allSeats,
+      recommendCount,
+      activeCategory,
+    );
+    if (!rec) {
+      pushToast({
+        variant: "warning",
+        title: `Tidak ditemukan ${recommendCount} kursi bersebelahan tersedia`,
+        description:
+          activeCategory === "sweetbox" && recommendCount % 2 !== 0
+            ? "Sweetbox wajib berpasangan (pilih jumlah genap: 2, 4, atau 6 kursi)."
+            : "Coba ubah jumlah kursi atau pilih filter kategori Semua.",
+      });
+      return;
+    }
+
+    setSelectedSeats(rec.seatIds);
+    const firstId = rec.seatIds[0] ?? null;
+    if (firstId) setFocusedSeat(firstId);
+    pushToast({
+      variant: "success",
+      title: `Rekomendasi dipilih: ${rec.seatKeys.join(", ")}`,
+      description: `Baris ${rec.row} · Sudut pandang ${rec.viewingAngleDeg}° (${rec.comfortLabel}).`,
+    });
+  }, [
+    initialSnapshot.studio.layout,
+    allSeats,
+    recommendCount,
+    activeCategory,
+    setSelectedSeats,
+    setFocusedSeat,
+    pushToast,
+  ]);
 
   const handleOpenPov = React.useCallback(
     (seatId: string) => {
@@ -271,6 +321,7 @@ export function CinemaSeatMapExperience({
           eventId: initialSnapshot.eventId,
           seatIds: selectedSeatIds,
           ageConfirmed: needsAgeCheck ? ageConfirmed : undefined,
+          expectedTotal: estimatedTotal,
         },
       });
       clearSelection();
@@ -278,12 +329,15 @@ export function CinemaSeatMapExperience({
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "SEAT_UNAVAILABLE") {
         const conflictIds = (err.details?.seatIds as string[] | undefined) ?? [];
-        const conflictLabels = conflictIds.map((id) => seatsById[id]?.seatKey ?? id).join(", ");
+        const conflictKeys = conflictIds.map((id) => seatsById[id]?.seatKey ?? id);
+        if (conflictIds.length > 0) {
+          useSeatSelection
+            .getState()
+            .applyStatusBatch(conflictIds.map((seatId) => ({ seatId, status: "locked" })));
+        }
         pushToast({
           variant: "error",
-          title: conflictLabels
-            ? `Kursi ${conflictLabels} baru saja diambil. Pilih kursi pengganti.`
-            : "Kursi baru saja diambil. Pilih kursi pengganti.",
+          title: formatConflictEvictionMessage(conflictKeys),
           description: err.message,
         });
       } else {
@@ -297,6 +351,26 @@ export function CinemaSeatMapExperience({
       setSubmitting(false);
     }
   };
+
+  const liveBadge = showcaseMode
+    ? { label: "Mode Showcase", tone: "border-border bg-bg text-fg-muted", online: false }
+    : connectionStatus === "connected"
+      ? {
+          label: "Live Real-Time",
+          tone: "border-success/50 bg-success/10 text-success",
+          online: true,
+        }
+      : connectionStatus === "polling"
+        ? {
+            label: "Mode Polling",
+            tone: "border-warning/50 bg-warning/10 text-warning",
+            online: false,
+          }
+        : {
+            label: "Menghubungkan...",
+            tone: "border-border bg-bg text-fg-muted",
+            online: false,
+          };
 
   return (
     <div className="min-h-dvh bg-bg pb-24">
@@ -323,6 +397,17 @@ export function CinemaSeatMapExperience({
                 }`}
               >
                 {initialSnapshot.movie.ageRating}
+              </span>
+              <span
+                data-testid="cinema-realtime-badge"
+                className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${liveBadge.tone}`}
+              >
+                {liveBadge.online ? (
+                  <Radio className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <WifiOff className="h-3 w-3" aria-hidden="true" />
+                )}
+                {liveBadge.label}
               </span>
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-fg-muted">
@@ -393,46 +478,90 @@ export function CinemaSeatMapExperience({
       {/* Main Layout: Canvas Left (8 cols) + Sticky Summary Right (4 cols) */}
       <div className="mx-auto mt-5 grid max-w-7xl grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
         <div className="min-w-0 lg:col-span-8">
-          {/* Category filter pills */}
-          <div className="mb-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              aria-pressed={activeCategory === "all"}
-              onClick={() => setActiveCategory("all")}
-              className={`min-h-10 cursor-pointer border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
-                activeCategory === "all"
-                  ? "border-accent-lime bg-accent-lime/15 font-bold text-accent-lime"
-                  : "border-border bg-bg-elevated text-fg-muted hover:text-fg"
-              }`}
-            >
-              Semua ({allSeats.length})
-            </button>
-            {presentCategories.map((cat) => {
-              const avail = allSeats.filter(
-                (s) => s.category === cat && s.status === "available",
-              ).length;
-              const active = activeCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setActiveCategory(cat)}
-                  className={`inline-flex min-h-10 cursor-pointer items-center gap-2 border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
-                    active
-                      ? "border-accent-lime bg-surface font-bold text-fg"
-                      : "border-border bg-bg-elevated text-fg-muted hover:text-fg"
-                  }`}
-                >
-                  <span>{CATEGORY_LABELS[cat]}</span>
-                  <span className="text-accent-lime">
-                    {formatRupiah(initialSnapshot.categoryPrices[cat])}
-                    {cat === "sweetbox" ? "/psg" : ""}
-                  </span>
-                  <span className="text-fg-muted">({avail})</span>
-                </button>
-              );
-            })}
+          {/* Category filter pills + FR-13 smart recommendation + FR-14 optional stranded warning */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-pressed={activeCategory === "all"}
+                onClick={() => setActiveCategory("all")}
+                className={`min-h-10 cursor-pointer border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                  activeCategory === "all"
+                    ? "border-accent-lime bg-accent-lime/15 font-bold text-accent-lime"
+                    : "border-border bg-bg-elevated text-fg-muted hover:text-fg"
+                }`}
+              >
+                Semua ({allSeats.length})
+              </button>
+              {presentCategories.map((cat) => {
+                const avail = allSeats.filter(
+                  (s) => s.category === cat && s.status === "available",
+                ).length;
+                const active = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setActiveCategory(cat)}
+                    className={`inline-flex min-h-10 cursor-pointer items-center gap-2 border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                      active
+                        ? "border-accent-lime bg-surface font-bold text-fg"
+                        : "border-border bg-bg-elevated text-fg-muted hover:text-fg"
+                    }`}
+                  >
+                    <span>{CATEGORY_LABELS[cat]}</span>
+                    <span className="text-accent-lime">
+                      {formatRupiah(initialSnapshot.categoryPrices[cat])}
+                      {cat === "sweetbox" ? "/psg" : ""}
+                    </span>
+                    <span className="text-fg-muted">({avail})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* FR-13 Seat Recommendation & FR-14 Optional Stranded-Seat Rule (Default OFF) */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border border-border bg-bg-elevated px-3.5 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                htmlFor="recommend-seat-count"
+                className="font-mono text-[11px] uppercase tracking-wider text-fg-muted"
+              >
+                Pilih cepat:
+              </label>
+              <select
+                id="recommend-seat-count"
+                value={recommendCount}
+                onChange={(e) => setRecommendCount(Number(e.target.value))}
+                className="min-h-9 cursor-pointer border border-border bg-bg px-2.5 font-mono text-xs text-fg focus:border-accent-lime focus:outline-none"
+              >
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {n} kursi
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleRecommendSeats}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 border border-accent-lime/70 bg-accent-lime/10 px-3 font-mono text-[11px] font-bold uppercase tracking-wider text-accent-lime transition-colors hover:bg-accent-lime hover:text-fg-on-accent"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Rekomendasi kursi
+              </button>
+            </div>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 font-mono text-[11px] text-fg-muted">
+              <input
+                type="checkbox"
+                checked={warnStrandedSeat}
+                onChange={(e) => setWarnStrandedSeat(e.target.checked)}
+                className="h-3.5 w-3.5 accent-accent-lime"
+              />
+              <span>Peringatan kursi terjepit</span>
+            </label>
           </div>
 
           {viewMode === "category" ? (
@@ -492,6 +621,8 @@ export function CinemaSeatMapExperience({
               layout={initialSnapshot.studio.layout}
               seats={allSeats}
               selectedSeatIds={selectedSeatIds}
+              hoveredSeatId={hoveredSeatId}
+              focusedSeatId={focusedSeatId}
               activeCategory={activeCategory}
               onToggleSeat={handleToggleSeat}
               onFocusSeat={setFocusedSeat}
@@ -519,129 +650,24 @@ export function CinemaSeatMapExperience({
           )}
         </div>
 
-        {/* Sticky Booking Summary Panel */}
-        <aside className="min-w-0 lg:col-span-4">
-          <div className="sticky top-24 border border-border bg-bg-elevated p-5">
-            <div className="flex items-center justify-between border-b border-border pb-4">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-widest text-accent-lime">
-                  RINGKASAN KURSI
-                </p>
-                <h2 className="font-display text-3xl uppercase tracking-wide text-fg">
-                  {selectedSeatIds.length} / {initialSnapshot.maxSeatsPerBooking} KURSI
-                </h2>
-              </div>
-              {selectedSeatIds.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={clearSelection}
-                  className="inline-flex min-h-10 cursor-pointer items-center gap-1 border border-border px-2.5 font-mono text-[11px] uppercase text-fg-muted hover:border-danger hover:text-danger"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Hapus
-                </button>
-              ) : null}
-            </div>
-
-            <div className="mt-4 min-h-32">
-              {summaryEntries.length === 0 ? (
-                <div className="flex h-32 flex-col items-center justify-center border border-dashed border-border p-4 text-center">
-                  <Ticket className="h-6 w-6 text-fg-muted" aria-hidden="true" />
-                  <p className="mt-2 font-mono text-xs text-fg-muted">
-                    Pilih kursi di denah untuk melihat harga.
-                  </p>
-                </div>
-              ) : (
-                <ul className="space-y-2">
-                  {summaryEntries.map((entry) => (
-                    <li
-                      key={entry.key}
-                      className="flex items-center justify-between border border-border bg-bg px-3 py-2.5"
-                    >
-                      <div>
-                        <p className="font-mono text-xs font-bold uppercase text-fg">
-                          {entry.label}
-                        </p>
-                        <p className="font-mono text-[11px] text-accent-lime">
-                          {formatRupiah(entry.price)} ·{" "}
-                          <span className="text-fg-muted">{entry.subLabel}</span>
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPov(entry.seatId)}
-                          title={`Cek pandangan kursi ${entry.label}`}
-                          aria-label={`Lihat pandangan kursi dari ${entry.label}`}
-                          className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center border border-border text-fg-muted hover:border-accent-pink hover:text-accent-pink"
-                        >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleSeat(entry.seatId)}
-                          aria-label={`Batalkan ${entry.label}`}
-                          className="min-h-9 min-w-9 cursor-pointer font-mono text-xs text-fg-muted hover:text-danger"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {needsAgeCheck ? (
-              <label className="mt-4 flex cursor-pointer items-start gap-2.5 border border-accent-pink/50 bg-accent-pink/10 p-3 text-xs text-fg">
-                <input
-                  type="checkbox"
-                  checked={ageConfirmed}
-                  onChange={(e) => setAgeConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-accent-pink"
-                />
-                <span>
-                  <span className="inline-flex items-center gap-1 font-mono font-bold uppercase text-accent-pink">
-                    <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                    Konfirmasi Usia {initialSnapshot.movie.ageRating}
-                  </span>
-                  <span className="mt-0.5 block text-fg-muted">
-                    Saya memastikan seluruh penonton memenuhi batas usia LSF{" "}
-                    {initialSnapshot.movie.ageRating}.
-                  </span>
-                </span>
-              </label>
-            ) : null}
-
-            <div className="mt-5 border-t border-border pt-4">
-              <div className="flex items-baseline justify-between">
-                <span className="font-mono text-xs uppercase tracking-widest text-fg-muted">
-                  TOTAL
-                </span>
-                <span className="font-mono text-2xl font-bold text-accent-lime">
-                  {formatRupiah(estimatedTotal)}
-                </span>
-              </div>
-              <p className="mt-1 font-mono text-[11px] text-fg-muted">
-                Biaya layanan {formatRupiah(initialSnapshot.serviceFee)} · Harga dihitung ulang di
-                server saat kursi dikunci.
-              </p>
-
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                loading={submitting}
-                disabled={selectedSeatIds.length === 0 || submitting}
-                onClick={handleCheckout}
-                className="mt-4 w-full"
-              >
-                Lanjut ke checkout
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        </aside>
+        {/* Sticky Booking Summary Panel (PRD Section 10) */}
+        <BookingSummary
+          selectedCount={selectedSeatIds.length}
+          maxSeats={initialSnapshot.maxSeatsPerBooking}
+          entries={summaryEntries}
+          estimatedTotal={estimatedTotal}
+          serviceFee={initialSnapshot.serviceFee}
+          needsAgeCheck={needsAgeCheck}
+          ageRating={initialSnapshot.movie.ageRating}
+          ageConfirmed={ageConfirmed}
+          strandedSeatKeys={strandedSeatKeys}
+          submitting={submitting}
+          onAgeConfirmedChange={setAgeConfirmed}
+          onClear={clearSelection}
+          onOpenPov={handleOpenPov}
+          onRemoveSeat={handleToggleSeat}
+          onCheckout={handleCheckout}
+        />
       </div>
     </div>
   );

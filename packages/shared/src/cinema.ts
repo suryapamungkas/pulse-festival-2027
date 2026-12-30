@@ -666,3 +666,163 @@ export function validateSweetboxPairSelection(
 
   return { valid: true };
 }
+
+export interface CinemaRecommendationResult {
+  seatIds: string[];
+  seatKeys: string[];
+  row: string;
+  comfortLabel: ViewingComfortLabel;
+  viewingAngleDeg: number;
+}
+
+/**
+ * Recommends `count` adjacent available seats in the comfortable viewing zone ("Nyaman", 40°–65°)
+ * closest to studio center without crossing the center aisle (PRD FR-13).
+ * For Sweetbox, recommends complete pairs (2 seats per pair).
+ */
+export function recommendBestCinemaSeats(
+  layout: StudioLayout,
+  seats: ReadonlyArray<CinemaShowtimeSeatDto>,
+  count: number,
+  preferredCategory?: Category | "all",
+): CinemaRecommendationResult | null {
+  const targetCount = Math.max(1, Math.min(count, MAX_SEATS_PER_BOOKING));
+  const seatByKey = new Map<string, CinemaShowtimeSeatDto>();
+  for (const s of seats) {
+    seatByKey.set(s.seatKey, s);
+  }
+
+  let best: { score: number; result: CinemaRecommendationResult } | null = null;
+
+  for (const row of layout.rows) {
+    const resolved = row.seats
+      .map((ls) => seatByKey.get(ls.id))
+      .filter((s): s is CinemaShowtimeSeatDto => Boolean(s));
+    if (resolved.length === 0) continue;
+
+    // Split row strictly along the center aisle so recommendations never straddle the walkway
+    const leftWing = resolved.filter((s) => s.x < 0);
+    const rightWing = resolved.filter((s) => s.x >= 0);
+
+    for (const wing of [leftWing, rightWing]) {
+      if (wing.length < targetCount) continue;
+
+      for (let i = 0; i <= wing.length - targetCount; i++) {
+        const slice = wing.slice(i, i + targetCount);
+        if (slice.some((s) => s.status !== "available")) continue;
+
+        // Keep single category per contiguous recommendation
+        const cat = slice[0]!.category;
+        if (slice.some((s) => s.category !== cat)) continue;
+        if (preferredCategory && preferredCategory !== "all" && cat !== preferredCategory) {
+          continue;
+        }
+        // Skip wheelchair unless explicitly requested
+        if (cat === "wheelchair" && preferredCategory !== "wheelchair") continue;
+
+        // Sweetbox must always be complete pairs (AC-07)
+        if (cat === "sweetbox") {
+          const pairIds = new Set(slice.map((s) => s.pairId).filter(Boolean));
+          let pairsComplete = targetCount % 2 === 0 && pairIds.size === targetCount / 2;
+          if (pairsComplete) {
+            for (const pid of pairIds) {
+              const inSlice = slice.filter((s) => s.pairId === pid).length;
+              if (inSlice !== 2) {
+                pairsComplete = false;
+                break;
+              }
+            }
+          }
+          if (!pairsComplete) continue;
+        }
+
+        const avgX = slice.reduce((sum, s) => sum + s.x, 0) / slice.length;
+        const z = layout.firstRowDistance + row.indexFromScreen * layout.rowPitch;
+        const dist = Math.hypot(avgX, z);
+        const comfort = computeViewingComfort(layout.screen.width, dist);
+
+        // Strong preference for "Nyaman" zone (40°–65°), then centered X and ideal ~52° angle
+        const zonePenalty = comfort.label === "Nyaman" ? 0 : 100;
+        const anglePenalty = Math.abs(comfort.viewingAngleDeg - 52);
+        const centerPenalty = Math.abs(avgX) * 4.5;
+        const score = zonePenalty + anglePenalty + centerPenalty;
+
+        if (!best || score < best.score) {
+          best = {
+            score,
+            result: {
+              seatIds: slice.map((s) => s.id),
+              seatKeys: slice.map((s) => s.seatKey),
+              row: row.label,
+              comfortLabel: comfort.label,
+              viewingAngleDeg: comfort.viewingAngleDeg,
+            },
+          };
+        }
+      }
+    }
+  }
+
+  return best?.result ?? null;
+}
+
+/**
+ * Detects whether the user's selection leaves a newly stranded single empty seat trapped
+ * between occupied/selected seats or an aisle/wall boundary (PRD FR-14, default disabled).
+ * Ignores wheelchair rows, sweetbox rows, and pre-existing stranded single gaps.
+ */
+export function detectStrandedSingleSeat(
+  layout: StudioLayout,
+  seats: ReadonlyArray<CinemaShowtimeSeatDto>,
+  selectedSeatIds: readonly string[],
+): string[] {
+  if (selectedSeatIds.length === 0) return [];
+  const selectedSet = new Set(selectedSeatIds);
+  const seatByKey = new Map<string, CinemaShowtimeSeatDto>();
+  for (const s of seats) {
+    seatByKey.set(s.seatKey, s);
+  }
+
+  const strandedKeys: string[] = [];
+
+  for (const row of layout.rows) {
+    if (row.isStepFree) continue;
+    const resolved = row.seats
+      .map((ls) => seatByKey.get(ls.id))
+      .filter((s): s is CinemaShowtimeSeatDto => Boolean(s));
+    if (resolved.length === 0) continue;
+    if (resolved.some((s) => s.category === "sweetbox" || s.category === "wheelchair")) continue;
+
+    const wings = [resolved.filter((s) => s.x < 0), resolved.filter((s) => s.x >= 0)];
+
+    for (const wing of wings) {
+      if (wing.length < 3 || !wing.some((s) => selectedSet.has(s.id))) continue;
+
+      for (let i = 0; i < wing.length; i++) {
+        const seat = wing[i]!;
+        if (seat.status !== "available" || selectedSet.has(seat.id)) continue;
+
+        const left = wing[i - 1];
+        const right = wing[i + 1];
+
+        const leftBlockedAfter = !left || left.status !== "available" || selectedSet.has(left.id);
+        const rightBlockedAfter =
+          !right || right.status !== "available" || selectedSet.has(right.id);
+
+        if (!leftBlockedAfter || !rightBlockedAfter) continue;
+
+        // Only warn if the current selection actually CAUSED the single-seat trap
+        const leftBlockedBefore = !left || left.status !== "available";
+        const rightBlockedBefore = !right || right.status !== "available";
+        const touchesSelection =
+          (left ? selectedSet.has(left.id) : false) || (right ? selectedSet.has(right.id) : false);
+
+        if (touchesSelection && !(leftBlockedBefore && rightBlockedBefore)) {
+          strandedKeys.push(seat.seatKey);
+        }
+      }
+    }
+  }
+
+  return strandedKeys;
+}

@@ -87,10 +87,13 @@ export default function CheckoutPage() {
     void fetchBooking();
   }, [authInitialized, user, bookingId, fetchBooking, router]);
 
-  // Server-synchronized countdown tick; redirect on expiry (AGENTS.md 7.4 AC)
+  // Server-synchronized countdown tick; redirect on expiry (AGENTS.md 7.4 & PRD Section 9 / AC-06)
   React.useEffect(() => {
     if (!booking || booking.status !== BOOKING_STATUS.PENDING) return;
 
+    const backHref = booking.showtimeId
+      ? `/cinema/showtimes/${booking.showtimeId}/seats`
+      : `/events/${booking.eventSlug}/seats`;
     const expiresMs = Date.parse(booking.expiresAt);
     const tick = () => {
       const serverNow = Date.now() + serverOffsetRef.current;
@@ -99,10 +102,10 @@ export default function CheckoutPage() {
       if (rem <= 0) {
         pushToast({
           variant: "warning",
-          title: "Waktu hold kursi telah habis",
-          description: "Kursi dikembalikan ke denah. Silakan pilih kursi kembali.",
+          title: "Waktu habis dan kursi dilepas. Pilih kursi lagi.",
+          description: "Sesi hold 10 menit telah berakhir dan kursi dikembalikan ke denah.",
         });
-        router.push(`/events/${booking.eventSlug}/seats`);
+        router.push(backHref);
       }
     };
 
@@ -229,7 +232,11 @@ export default function CheckoutPage() {
         title: "Booking dibatalkan",
         description: "Kursi telah dilepas kembali.",
       });
-      router.push(`/events/${booking.eventSlug}/seats`);
+      router.push(
+        booking.showtimeId
+          ? `/cinema/showtimes/${booking.showtimeId}/seats`
+          : `/events/${booking.eventSlug}/seats`,
+      );
     } catch (err) {
       pushToast({
         variant: "error",
@@ -329,10 +336,14 @@ export default function CheckoutPage() {
           <AlertTriangle className="mx-auto h-12 w-12 text-warning" aria-hidden="true" />
           <h1 className="mt-4 font-display text-4xl uppercase text-fg">BOOKING {booking.status}</h1>
           <p className="mt-2 text-sm text-fg-muted">
-            Sesi hold kursi sudah berakhir atau dibatalkan. Silakan pilih kursi kembali di denah.
+            Waktu habis dan kursi dilepas. Pilih kursi lagi di denah studio.
           </p>
           <Link
-            href={`/events/${booking.eventSlug}/seats`}
+            href={
+              booking.showtimeId
+                ? `/cinema/showtimes/${booking.showtimeId}/seats`
+                : `/events/${booking.eventSlug}/seats`
+            }
             className="mt-6 inline-flex min-h-11 items-center border border-accent-lime bg-accent-lime px-6 font-mono text-xs font-bold uppercase tracking-widest text-fg-on-accent"
           >
             Pilih Kursi Lagi

@@ -133,6 +133,7 @@ export interface BookingDetail {
   id: string;
   userId: string;
   eventId: string;
+  showtimeId?: string | null;
   eventSlug: string;
   eventTitle: string;
   eventVenue: string;
