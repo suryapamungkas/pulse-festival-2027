@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { io, type Socket } from "socket.io-client";
+import type { Socket } from "socket.io-client";
 import {
   REALTIME_NAMESPACE,
   SEAT_STATUS,
@@ -16,19 +16,22 @@ import {
 
 const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL ?? "http://localhost:4000";
 
-let sharedSocket: Socket | null = null;
+let sharedSocketPromise: Promise<Socket> | null = null;
 
-function getSharedSocket(): Socket {
-  if (!sharedSocket) {
-    sharedSocket = io(`${SOCKET_URL}${REALTIME_NAMESPACE}`, {
-      transports: ["websocket", "polling"],
-      withCredentials: true,
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 6000,
-    });
+// Lazily load socket.io-client after hydration so initial route First Load JS stays slim (<185 kB)
+function getSharedSocketAsync(): Promise<Socket> {
+  if (!sharedSocketPromise) {
+    sharedSocketPromise = import("socket.io-client").then(({ io }) =>
+      io(`${SOCKET_URL}${REALTIME_NAMESPACE}`, {
+        transports: ["websocket", "polling"],
+        withCredentials: true,
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 6000,
+      }),
+    );
   }
-  return sharedSocket;
+  return sharedSocketPromise;
 }
 
 export interface UseSeatSocketOptions {
@@ -67,7 +70,8 @@ export function useSeatSocket({
   useEffect(() => {
     if (!eventId) return;
 
-    const socket = getSharedSocket();
+    let disposed = false;
+    let attachedSocket: Socket | null = null;
     const pendingUpdates = new Map<string, SeatDisplayStatus>();
     let batchTimer: ReturnType<typeof setTimeout> | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -109,9 +113,10 @@ export function useSeatSocket({
     };
 
     const joinRoom = () => {
+      if (!attachedSocket) return;
       stopFallbackPolling();
       callbacksRef.current.onConnectionChange?.("connected");
-      socket.emit(SOCKET_EVENTS.ROOM_JOIN, { eventId });
+      attachedSocket.emit(SOCKET_EVENTS.ROOM_JOIN, { eventId });
     };
 
     const handleDisconnect = () => {
@@ -145,34 +150,41 @@ export function useSeatSocket({
       callbacksRef.current.onQuotaUpdated?.(payload);
     };
 
-    socket.on("connect", joinRoom);
-    socket.on("disconnect", handleDisconnect);
-    socket.on("connect_error", handleDisconnect);
-    socket.on(SOCKET_EVENTS.SEAT_HELD, handleSeatHeld);
-    socket.on(SOCKET_EVENTS.SEAT_RELEASED, handleSeatReleased);
-    socket.on(SOCKET_EVENTS.SEAT_SOLD, handleSeatSold);
-    socket.on(SOCKET_EVENTS.SEATS_SNAPSHOT, handleSnapshot);
-    socket.on(SOCKET_EVENTS.QUOTA_UPDATED, handleQuota);
+    void getSharedSocketAsync().then((socket) => {
+      if (disposed) return;
+      attachedSocket = socket;
+      socket.on("connect", joinRoom);
+      socket.on("disconnect", handleDisconnect);
+      socket.on("connect_error", handleDisconnect);
+      socket.on(SOCKET_EVENTS.SEAT_HELD, handleSeatHeld);
+      socket.on(SOCKET_EVENTS.SEAT_RELEASED, handleSeatReleased);
+      socket.on(SOCKET_EVENTS.SEAT_SOLD, handleSeatSold);
+      socket.on(SOCKET_EVENTS.SEATS_SNAPSHOT, handleSnapshot);
+      socket.on(SOCKET_EVENTS.QUOTA_UPDATED, handleQuota);
 
-    if (socket.connected) {
-      joinRoom();
-    } else {
-      callbacksRef.current.onConnectionChange?.("reconnecting");
-      socket.connect();
-    }
+      if (socket.connected) {
+        joinRoom();
+      } else {
+        callbacksRef.current.onConnectionChange?.("reconnecting");
+        socket.connect();
+      }
+    });
 
     return () => {
+      disposed = true;
       if (batchTimer) clearTimeout(batchTimer);
       stopFallbackPolling();
-      socket.emit(SOCKET_EVENTS.ROOM_LEAVE, { eventId });
-      socket.off("connect", joinRoom);
-      socket.off("disconnect", handleDisconnect);
-      socket.off("connect_error", handleDisconnect);
-      socket.off(SOCKET_EVENTS.SEAT_HELD, handleSeatHeld);
-      socket.off(SOCKET_EVENTS.SEAT_RELEASED, handleSeatReleased);
-      socket.off(SOCKET_EVENTS.SEAT_SOLD, handleSeatSold);
-      socket.off(SOCKET_EVENTS.SEATS_SNAPSHOT, handleSnapshot);
-      socket.off(SOCKET_EVENTS.QUOTA_UPDATED, handleQuota);
+      if (attachedSocket) {
+        attachedSocket.emit(SOCKET_EVENTS.ROOM_LEAVE, { eventId });
+        attachedSocket.off("connect", joinRoom);
+        attachedSocket.off("disconnect", handleDisconnect);
+        attachedSocket.off("connect_error", handleDisconnect);
+        attachedSocket.off(SOCKET_EVENTS.SEAT_HELD, handleSeatHeld);
+        attachedSocket.off(SOCKET_EVENTS.SEAT_RELEASED, handleSeatReleased);
+        attachedSocket.off(SOCKET_EVENTS.SEAT_SOLD, handleSeatSold);
+        attachedSocket.off(SOCKET_EVENTS.SEATS_SNAPSHOT, handleSnapshot);
+        attachedSocket.off(SOCKET_EVENTS.QUOTA_UPDATED, handleQuota);
+      }
     };
   }, [eventId]);
 }

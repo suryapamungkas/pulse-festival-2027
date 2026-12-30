@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SEAT_STATUS } from "@pulse/shared";
+import { detectWebgl } from "../hooks/useDeviceCapability";
 import {
   formatConflictEvictionMessage,
   mapSocketStatusToCinemaStatus,
@@ -61,5 +62,19 @@ describe("Cinema Phase 4 real-time conflict eviction, 6-seat cap (AC-03), and Sw
       .applyStatusBatch([{ seatId: targetId, status: "available" }]);
     expect(evictedOnRelease).toEqual([]);
     expect(useSeatSelection.getState().seatsById[targetId]?.status).toBe("available");
+  });
+
+  it("detects missing WebGL contexts cleanly for 2D fallback (AC-11)", () => {
+    const origWindow = globalThis.window;
+    (globalThis as unknown as { window: { location: { search: string } } }).window = {
+      location: { search: "" },
+    };
+    try {
+      expect(detectWebgl(() => ({ getContext: () => null }), "")).toBe(false);
+      expect(detectWebgl(() => ({ getContext: () => ({}) }), "")).toBe(true);
+      expect(detectWebgl(() => ({ getContext: () => ({}) }), "?webgl=0")).toBe(false);
+    } finally {
+      (globalThis as unknown as { window: unknown }).window = origWindow;
+    }
   });
 });

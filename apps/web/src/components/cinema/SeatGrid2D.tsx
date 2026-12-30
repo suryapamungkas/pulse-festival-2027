@@ -38,7 +38,12 @@ const CATEGORY_TEXT: Record<Category, string> = {
   wheelchair: "Kursi Roda",
 };
 
-// Accessible 2D Studio Seat Grid with full keyboard arrow + Space/Enter support (PRD FR-10, AC-14)
+/**
+ * Accessible 2D Studio Seat Grid with roving tabindex and full keyboard navigation (PRD FR-10, AC-14):
+ * - Single Tab stop enters the grid; ArrowUp/Down/Left/Right + Home/End move focus across all rows.
+ * - Space or Enter selects/deselects seats; next Tab jumps directly to BookingSummary / Checkout.
+ * - Every seat button has descriptive aria-label: "Baris C kursi 8, Reguler, tersedia, Rp 30.000".
+ */
 export function SeatGrid2D({
   layout,
   seats,
@@ -68,6 +73,23 @@ export function SeatGrid2D({
 
   const selectedSet = React.useMemo(() => new Set(selectedSeatIds), [selectedSeatIds]);
   const btnRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
+  const [srAnnouncement, setSrAnnouncement] = React.useState("");
+
+  const rowsWithSeats = React.useMemo(() => {
+    return layout.rows.map((row) => ({
+      ...row,
+      resolvedSeats: row.seats
+        .map((ls) => seatByKey.get(ls.id))
+        .filter((s): s is CinemaShowtimeSeatDto => Boolean(s)),
+    }));
+  }, [layout.rows, seatByKey]);
+
+  // Roving tabindex anchor: single Tab stop for the entire 2D seat grid (AC-14)
+  const rovingActiveId = React.useMemo(() => {
+    if (focusedSeatId && seatById.has(focusedSeatId)) return focusedSeatId;
+    const firstAvailable = seats.find((s) => s.status === "available");
+    return firstAvailable?.id ?? seats[0]?.id ?? null;
+  }, [focusedSeatId, seatById, seats]);
 
   const inspectedSeat = React.useMemo(() => {
     const targetId = hoveredSeatId ?? focusedSeatId;
@@ -80,20 +102,31 @@ export function SeatGrid2D({
     return { seat, distanceToScreen, comfort };
   }, [hoveredSeatId, focusedSeatId, seatById, layout]);
 
-  const rowsWithSeats = React.useMemo(() => {
-    return layout.rows.map((row) => ({
-      ...row,
-      resolvedSeats: row.seats
-        .map((ls) => seatByKey.get(ls.id))
-        .filter((s): s is CinemaShowtimeSeatDto => Boolean(s)),
-    }));
-  }, [layout.rows, seatByKey]);
+  const focusSeatButton = (seat: CinemaShowtimeSeatDto | undefined) => {
+    if (!seat) return;
+    onFocusSeat(seat.id);
+    btnRefs.current.get(seat.id)?.focus();
+  };
 
-  const handleArrowMove = (
+  const handleKeyNavigation = (
     e: React.KeyboardEvent<HTMLButtonElement>,
     rowIdx: number,
     colIdx: number,
   ) => {
+    const currentRow = rowsWithSeats[rowIdx];
+    if (!currentRow) return;
+
+    if (e.key === "Home") {
+      e.preventDefault();
+      focusSeatButton(currentRow.resolvedSeats[0]);
+      return;
+    }
+    if (e.key === "End") {
+      e.preventDefault();
+      focusSeatButton(currentRow.resolvedSeats[currentRow.resolvedSeats.length - 1]);
+      return;
+    }
+
     let nextRow = rowIdx;
     let nextCol = colIdx;
 
@@ -108,15 +141,23 @@ export function SeatGrid2D({
     if (!targetRow || targetRow.resolvedSeats.length === 0) return;
 
     const clampedCol = Math.max(0, Math.min(nextCol, targetRow.resolvedSeats.length - 1));
-    const nextSeat = targetRow.resolvedSeats[clampedCol];
-    if (nextSeat) {
-      onFocusSeat(nextSeat.id);
-      btnRefs.current.get(nextSeat.id)?.focus();
+    focusSeatButton(targetRow.resolvedSeats[clampedCol]);
+  };
+
+  const handleSeatClick = (seat: CinemaShowtimeSeatDto, wasSelected: boolean) => {
+    onFocusSeat(seat.id);
+    onToggleSeat(seat.id);
+    if (seat.status === "available" || wasSelected) {
+      setSrAnnouncement(
+        wasSelected
+          ? `Baris ${seat.row} kursi ${seat.number} dibatalkan.`
+          : `Baris ${seat.row} kursi ${seat.number} dipilih.`,
+      );
     }
   };
 
   return (
-    <div className="border border-border bg-bg-elevated p-4 sm:p-5">
+    <div className="border border-border bg-bg-elevated p-3 sm:p-5">
       {/* Live FR-06 seat tooltip bar on hover or keyboard focus */}
       {inspectedSeat ? (
         <SeatTooltip
@@ -135,22 +176,35 @@ export function SeatGrid2D({
         </div>
       )}
 
+      <p role="status" aria-live="polite" className="visually-hidden">
+        {srAnnouncement}
+      </p>
+
       {/* Screen bar */}
-      <div className="mx-auto mb-6 max-w-2xl text-center">
+      <div className="mx-auto mb-5 max-w-2xl text-center">
         <div className="mx-auto h-2 w-4/5 bg-accent-lime/70 shadow-[0_6px_24px_var(--glow-lime)]" />
-        <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.3em] text-fg-muted">
+        <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.25em] text-fg-muted">
           LAYAR BIOSKOP ({layout.screen.width} m · 2,39:1)
         </p>
       </div>
 
-      {/* Scrollable seat rows */}
-      <div className="overflow-x-auto pb-2">
+      {/* Bounded horizontally scrollable seat grid (zero page-level horizontal scroll at 360px) */}
+      <div
+        role="grid"
+        aria-label="Denah kursi 2D studio bioskop"
+        className="max-w-full overflow-x-auto pb-2"
+      >
         <div className="mx-auto flex min-w-max flex-col gap-2">
           {rowsWithSeats.map((row, rowIdx) => {
             const half = Math.ceil(row.resolvedSeats.length / 2);
             return (
-              <div key={row.label} className="flex items-center justify-center gap-2">
-                <span className="w-6 shrink-0 text-right font-mono text-xs font-bold text-fg-muted">
+              <div
+                key={row.label}
+                role="row"
+                aria-label={`Baris ${row.label}`}
+                className="flex items-center justify-center gap-2"
+              >
+                <span className="w-5 shrink-0 text-right font-mono text-xs font-bold text-fg-muted">
                   {row.label}
                 </span>
 
@@ -194,46 +248,49 @@ export function SeatGrid2D({
                     return (
                       <React.Fragment key={seat.id}>
                         {showAisleGap ? (
-                          <span aria-hidden="true" className="inline-block w-6 shrink-0" />
+                          <span aria-hidden="true" className="inline-block w-5 shrink-0 sm:w-6" />
                         ) : null}
-                        <button
-                          ref={(node) => {
-                            if (node) btnRefs.current.set(seat.id, node);
-                            else btnRefs.current.delete(seat.id);
-                          }}
-                          type="button"
-                          aria-label={ariaLabel}
-                          aria-pressed={isSelected}
-                          aria-disabled={seat.status !== "available" && !isSelected}
-                          onFocus={() => onFocusSeat(seat.id)}
-                          onMouseEnter={() => onHoverSeat(seat.id)}
-                          onMouseLeave={() => onHoverSeat(null)}
-                          onKeyDown={(e) => handleArrowMove(e, rowIdx, colIdx)}
-                          onClick={() => onToggleSeat(seat.id)}
-                          className={`inline-flex h-8 min-w-8 cursor-pointer items-center justify-center border font-mono text-[10px] transition-colors ${visualClass} ${
-                            isDimmed ? "opacity-35" : ""
-                          }`}
-                        >
-                          {isSelected ? (
-                            "✓"
-                          ) : seat.status === "locked" ? (
-                            <Lock className="h-3 w-3" aria-hidden="true" />
-                          ) : seat.status === "sold" ? (
-                            "×"
-                          ) : seat.status === "disabled" ? (
-                            "–"
-                          ) : seat.category === "wheelchair" ? (
-                            "♿"
-                          ) : (
-                            seat.number
-                          )}
-                        </button>
+                        <span role="gridcell">
+                          <button
+                            ref={(node) => {
+                              if (node) btnRefs.current.set(seat.id, node);
+                              else btnRefs.current.delete(seat.id);
+                            }}
+                            type="button"
+                            tabIndex={seat.id === rovingActiveId ? 0 : -1}
+                            aria-label={ariaLabel}
+                            aria-pressed={isSelected}
+                            aria-disabled={seat.status !== "available" && !isSelected}
+                            onFocus={() => onFocusSeat(seat.id)}
+                            onMouseEnter={() => onHoverSeat(seat.id)}
+                            onMouseLeave={() => onHoverSeat(null)}
+                            onKeyDown={(e) => handleKeyNavigation(e, rowIdx, colIdx)}
+                            onClick={() => handleSeatClick(seat, isSelected)}
+                            className={`inline-flex h-9 min-w-9 cursor-pointer items-center justify-center border font-mono text-[10px] transition-colors sm:h-8 sm:min-w-8 ${visualClass} ${
+                              isDimmed ? "opacity-35" : ""
+                            }`}
+                          >
+                            {isSelected ? (
+                              "✓"
+                            ) : seat.status === "locked" ? (
+                              <Lock className="h-3 w-3" aria-hidden="true" />
+                            ) : seat.status === "sold" ? (
+                              "×"
+                            ) : seat.status === "disabled" ? (
+                              "–"
+                            ) : seat.category === "wheelchair" ? (
+                              "♿"
+                            ) : (
+                              seat.number
+                            )}
+                          </button>
+                        </span>
                       </React.Fragment>
                     );
                   })}
                 </div>
 
-                <span className="w-6 shrink-0 text-left font-mono text-xs font-bold text-fg-muted">
+                <span className="w-5 shrink-0 text-left font-mono text-xs font-bold text-fg-muted">
                   {row.label}
                 </span>
               </div>
@@ -243,8 +300,8 @@ export function SeatGrid2D({
       </div>
 
       <p className="mt-4 border-t border-border pt-3 font-mono text-[11px] text-fg-muted">
-        Navigasi keyboard: gunakan tombol panah untuk berpindah kursi, lalu tekan Spasi atau Enter
-        untuk memilih.
+        Navigasi keyboard: gunakan Panah / Home / End untuk berpindah kursi, Spasi atau Enter untuk
+        memilih, lalu Tab untuk langsung menuju ringkasan & checkout.
       </p>
     </div>
   );

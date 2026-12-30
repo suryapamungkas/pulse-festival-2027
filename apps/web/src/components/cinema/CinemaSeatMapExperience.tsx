@@ -373,7 +373,7 @@ export function CinemaSeatMapExperience({
           };
 
   return (
-    <div className="min-h-dvh bg-bg pb-24">
+    <div className="min-h-dvh overflow-x-clip bg-bg pb-32 lg:pb-24">
       {/* Studio Showtime Header (PRD Section 9) */}
       <div className="border-b border-border bg-bg-elevated px-4 py-4 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
@@ -431,7 +431,7 @@ export function CinemaSeatMapExperience({
                 type="button"
                 aria-pressed={!lightsOn}
                 onClick={() => setLightsOn((prev) => !prev)}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 border border-border bg-bg px-3 font-mono text-[11px] uppercase tracking-wider text-fg-muted hover:border-accent-lime hover:text-fg"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border border-border bg-bg px-3 font-mono text-[11px] uppercase tracking-wider text-fg-muted hover:border-accent-lime hover:text-fg"
               >
                 <Lamp className="h-3.5 w-3.5 text-accent-lime" aria-hidden="true" />
                 Lampu: {lightsOn ? "Terang" : "Gelap"}
@@ -459,7 +459,7 @@ export function CinemaSeatMapExperience({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setViewMode(opt.id)}
-                    className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                    className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
                       active
                         ? "bg-accent-lime font-bold text-fg-on-accent"
                         : "text-fg-muted hover:text-fg"
@@ -478,6 +478,19 @@ export function CinemaSeatMapExperience({
       {/* Main Layout: Canvas Left (8 cols) + Sticky Summary Right (4 cols) */}
       <div className="mx-auto mt-5 grid max-w-7xl grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
         <div className="min-w-0 lg:col-span-8">
+          {/* Calm Non-WebGL 2D Fallback Notice (FR-10 & AC-11) */}
+          {!webglSupported ? (
+            <div
+              role="status"
+              data-testid="cinema-webgl-fallback-banner"
+              className="mb-3 border border-warning/50 bg-warning/10 px-3.5 py-2.5 font-mono text-xs text-fg"
+            >
+              <strong className="uppercase text-warning">Mode 2D Otomatis: </strong>
+              Perangkat atau browser tidak mendukung WebGL. Seluruh pemesanan tetap berjalan penuh
+              lewat denah 2D Kursi.
+            </div>
+          ) : null}
+
           {/* Category filter pills + FR-13 smart recommendation + FR-14 optional stranded warning */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
@@ -485,7 +498,7 @@ export function CinemaSeatMapExperience({
                 type="button"
                 aria-pressed={activeCategory === "all"}
                 onClick={() => setActiveCategory("all")}
-                className={`min-h-10 cursor-pointer border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                className={`min-h-11 cursor-pointer border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
                   activeCategory === "all"
                     ? "border-accent-lime bg-accent-lime/15 font-bold text-accent-lime"
                     : "border-border bg-bg-elevated text-fg-muted hover:text-fg"
@@ -504,7 +517,7 @@ export function CinemaSeatMapExperience({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setActiveCategory(cat)}
-                    className={`inline-flex min-h-10 cursor-pointer items-center gap-2 border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                    className={`inline-flex min-h-11 cursor-pointer items-center gap-2 border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors ${
                       active
                         ? "border-accent-lime bg-surface font-bold text-fg"
                         : "border-border bg-bg-elevated text-fg-muted hover:text-fg"
@@ -535,7 +548,7 @@ export function CinemaSeatMapExperience({
                 id="recommend-seat-count"
                 value={recommendCount}
                 onChange={(e) => setRecommendCount(Number(e.target.value))}
-                className="min-h-9 cursor-pointer border border-border bg-bg px-2.5 font-mono text-xs text-fg focus:border-accent-lime focus:outline-none"
+                className="min-h-11 cursor-pointer border border-border bg-bg px-2.5 font-mono text-xs text-fg focus:border-accent-lime focus:outline-none"
               >
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <option key={n} value={n}>
@@ -546,19 +559,19 @@ export function CinemaSeatMapExperience({
               <button
                 type="button"
                 onClick={handleRecommendSeats}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 border border-accent-lime/70 bg-accent-lime/10 px-3 font-mono text-[11px] font-bold uppercase tracking-wider text-accent-lime transition-colors hover:bg-accent-lime hover:text-fg-on-accent"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border border-accent-lime/70 bg-accent-lime/10 px-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-accent-lime transition-colors hover:bg-accent-lime hover:text-fg-on-accent"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 Rekomendasi kursi
               </button>
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 font-mono text-[11px] text-fg-muted">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-mono text-[11px] text-fg-muted">
               <input
                 type="checkbox"
                 checked={warnStrandedSeat}
                 onChange={(e) => setWarnStrandedSeat(e.target.checked)}
-                className="h-3.5 w-3.5 accent-accent-lime"
+                className="h-4 w-4 accent-accent-lime"
               />
               <span>Peringatan kursi terjepit</span>
             </label>

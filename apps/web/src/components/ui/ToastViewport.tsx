@@ -33,7 +33,7 @@ export function ToastViewport() {
     <div
       aria-live="polite"
       aria-atomic="false"
-      className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(92vw,24rem)] flex-col gap-2.5"
+      className="pointer-events-none fixed bottom-20 right-4 z-50 flex w-[min(92vw,24rem)] flex-col gap-2.5 lg:bottom-4"
     >
       <AnimatePresence mode="popLayout">
         {toasts.map((toast) => (

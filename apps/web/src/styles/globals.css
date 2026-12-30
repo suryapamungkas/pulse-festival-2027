@@ -125,6 +125,36 @@ dialog.pulse-dialog-fullscreen::backdrop {
   overscroll-behavior: contain;
 }
 
+/* Mobile native <dialog> bottom sheet for Cinema Booking Summary (PRD Section 9 & AC-13) */
+dialog.pulse-bottom-sheet {
+  margin: auto 0 0 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100vw;
+  max-height: 85dvh;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  overflow: auto;
+}
+
+dialog.pulse-bottom-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.pulse-bottom-sheet:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.pulse-bottom-sheet::backdrop {
+  background: var(--backdrop-scrim);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* Post-interaction form validation (modern-web-guidance validate-input-after-interaction) */
 .pulse-input:is(:user-invalid, .user-invalid-fallback) {
   border-color: var(--danger);

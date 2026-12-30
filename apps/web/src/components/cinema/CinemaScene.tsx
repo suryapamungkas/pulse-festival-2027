@@ -93,18 +93,46 @@ class CinemaWebglBoundary extends React.Component<
   }
 }
 
+interface PerfMetricsSnapshot {
+  calls: number;
+  triangles: number;
+  dpr: number;
+  fps: number;
+  readyMs: number;
+}
+
 function PerfReporter({
   enablePostProcessing,
+  mountTimeMs,
   onMetrics,
 }: {
   enablePostProcessing: boolean;
-  onMetrics: (m: { calls: number; triangles: number; dpr: number }) => void;
+  mountTimeMs: number;
+  onMetrics: (m: PerfMetricsSnapshot) => void;
 }) {
   const { gl, scene } = useThree();
   const lastPush = React.useRef(0);
+  const readyMsRef = React.useRef<number | null>(null);
+  const frameDeltasRef = React.useRef<number[]>([]);
+  const lastFrameRef = React.useRef(0);
 
   useFrame(() => {
     const now = performance.now();
+    if (readyMsRef.current === null) {
+      readyMsRef.current = Math.max(1, Math.round(now - mountTimeMs));
+    }
+
+    if (lastFrameRef.current > 0) {
+      const dt = now - lastFrameRef.current;
+      // Only include active rendering deltas (<120ms) so idle demand gaps don't distort FPS
+      if (dt > 1 && dt < 120) {
+        const arr = frameDeltasRef.current;
+        arr.push(dt);
+        if (arr.length > 30) arr.shift();
+      }
+    }
+    lastFrameRef.current = now;
+
     if (lastPush.current !== 0 && now - lastPush.current < 400) return;
     lastPush.current = now;
 
@@ -133,10 +161,16 @@ function PerfReporter({
       triangles = sceneTris;
     }
 
+    const deltas = frameDeltasRef.current;
+    const avgDt = deltas.length > 0 ? deltas.reduce((sum, v) => sum + v, 0) / deltas.length : 16.67;
+    const fps = Math.min(120, Math.max(1, Math.round(1000 / avgDt)));
+
     onMetrics({
       calls,
       triangles,
       dpr: Number(gl.getPixelRatio().toFixed(2)),
+      fps,
+      readyMs: readyMsRef.current ?? 0,
     });
   });
 
@@ -199,11 +233,10 @@ export function CinemaScene({
   const [poseVersion, setPoseVersion] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);
   const [toolbarStatus, setToolbarStatus] = React.useState("");
-  const [perfMetrics, setPerfMetrics] = React.useState<{
-    calls: number;
-    triangles: number;
-    dpr: number;
-  } | null>(null);
+  const mountTimeRef = React.useRef<number>(
+    typeof performance !== "undefined" ? performance.now() : 0,
+  );
+  const [perfMetrics, setPerfMetrics] = React.useState<PerfMetricsSnapshot | null>(null);
 
   React.useEffect(() => {
     setQualityTier(tierCeiling);
@@ -418,7 +451,7 @@ export function CinemaScene({
               onClick={() =>
                 switchMode("overview", "Kamera beralih ke tampilan Studio 360 derajat.")
               }
-              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center gap-1.5 border border-border bg-bg px-3 font-mono text-[11px] uppercase tracking-wider text-fg-muted transition-colors hover:border-fg/50 hover:text-fg aria-pressed:border-accent-lime aria-pressed:bg-accent-lime aria-pressed:font-bold aria-pressed:text-fg-on-accent"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 border border-border bg-bg px-3 font-mono text-[11px] uppercase tracking-wider text-fg-muted transition-colors hover:border-fg/50 hover:text-fg aria-pressed:border-accent-lime aria-pressed:bg-accent-lime aria-pressed:font-bold aria-pressed:text-fg-on-accent"
             >
               <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
               Studio 360°
@@ -428,7 +461,7 @@ export function CinemaScene({
               type="button"
               aria-pressed={cameraMode === "screen"}
               onClick={() => switchMode("screen", "Kamera beralih ke sudut pandang dari layar.")}
-              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center gap-1.5 border border-border bg-bg px-3 font-mono text-[11px] uppercase tracking-wider text-fg-muted transition-colors hover:border-fg/50 hover:text-fg aria-pressed:border-accent-violet aria-pressed:bg-accent-violet aria-pressed:font-bold aria-pressed:text-fg"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 border border-border bg-bg px-3 font-mono text-[11px] uppercase tracking-wider text-fg-muted transition-colors hover:border-fg/50 hover:text-fg aria-pressed:border-accent-violet aria-pressed:bg-accent-violet aria-pressed:font-bold aria-pressed:text-fg"
             >
               <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
               Dari layar
@@ -455,7 +488,7 @@ export function CinemaScene({
                   `Pandangan kursi aktif di baris ${activePovTransform.seat.row} kursi ${activePovTransform.seat.number}.`,
                 );
               }}
-              className={`inline-flex min-h-10 min-w-10 items-center gap-1.5 border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors aria-pressed:border-accent-pink aria-pressed:bg-accent-pink aria-pressed:font-bold aria-pressed:text-fg ${
+              className={`inline-flex min-h-11 min-w-11 items-center gap-1.5 border px-3 font-mono text-[11px] uppercase tracking-wider transition-colors aria-pressed:border-accent-pink aria-pressed:bg-accent-pink aria-pressed:font-bold aria-pressed:text-fg ${
                 povDisabled
                   ? "cursor-not-allowed border-border bg-bg/50 text-fg-muted/50"
                   : "cursor-pointer border-border bg-bg text-fg-muted hover:border-accent-pink hover:text-fg"
@@ -476,7 +509,7 @@ export function CinemaScene({
             type="button"
             title="Reset kamera ke posisi awal Studio 360°"
             onClick={() => switchMode("overview", "Posisi kamera direset ke Studio 360 derajat.")}
-            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center gap-1.5 border border-border bg-bg px-3 font-mono text-[11px] uppercase tracking-wider text-fg hover:border-accent-lime hover:text-accent-lime"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 border border-border bg-bg px-3 font-mono text-[11px] uppercase tracking-wider text-fg hover:border-accent-lime hover:text-accent-lime"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset
@@ -578,6 +611,7 @@ export function CinemaScene({
             {showPerfHud ? (
               <PerfReporter
                 enablePostProcessing={qualityConfig.enablePostProcessing}
+                mountTimeMs={mountTimeRef.current}
                 onMetrics={setPerfMetrics}
               />
             ) : null}
@@ -615,15 +649,16 @@ export function CinemaScene({
           </div>
         )}
 
-        {/* Optional telemetry readout enabled via ?perf=1 */}
+        {/* Optional telemetry readout enabled via ?perf=1 (AC-10) */}
         {showPerfHud && perfMetrics ? (
           <div
             data-testid="cinema-perf-hud"
             className="pointer-events-none absolute right-3 top-3 border border-accent-lime/50 bg-bg/90 px-3 py-1.5 font-mono text-[11px] text-accent-lime backdrop-blur-sm"
           >
-            TIER: {qualityConfig.label} · LAYAR: {screenMediaMode.toUpperCase()} · CALLS:{" "}
-            {perfMetrics.calls} · TRIS: {perfMetrics.triangles.toLocaleString("id-ID")} · DPR:{" "}
-            {perfMetrics.dpr}
+            TIER: {qualityConfig.label} · LAYAR: {screenMediaMode.toUpperCase()} · FPS:{" "}
+            {perfMetrics.fps} · CALLS: {perfMetrics.calls} · TRIS:{" "}
+            {perfMetrics.triangles.toLocaleString("id-ID")} · DPR: {perfMetrics.dpr} · SIAP:{" "}
+            {(perfMetrics.readyMs / 1000).toFixed(2)}s
           </div>
         ) : null}
 

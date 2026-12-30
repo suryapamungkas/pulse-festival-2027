@@ -8,10 +8,14 @@ export interface DeviceCapability {
   maxDpr: number;
 }
 
-function detectWebgl(): boolean {
+export function detectWebgl(
+  getCanvas: () => { getContext: (id: string) => unknown } = () => document.createElement("canvas"),
+  search = typeof window !== "undefined" ? window.location.search : "",
+): boolean {
   if (typeof window === "undefined") return false;
+  if (new URLSearchParams(search).get("webgl") === "0") return false;
   try {
-    const canvas = document.createElement("canvas");
+    const canvas = getCanvas();
     const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
     return Boolean(gl);
   } catch {

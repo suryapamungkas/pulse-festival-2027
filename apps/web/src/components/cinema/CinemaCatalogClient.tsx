@@ -129,7 +129,7 @@ export function CinemaCatalogClient({
   }, [catalog.pricingRules, city, activeDayType]);
 
   return (
-    <div className="min-h-dvh bg-bg pb-24">
+    <div className="min-h-dvh overflow-x-clip bg-bg pb-24">
       <section className="border-b border-border bg-bg-elevated px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-accent-lime">
@@ -183,7 +183,7 @@ export function CinemaCatalogClient({
               type="button"
               aria-pressed={selectedCinemaId === "all"}
               onClick={() => setSelectedCinemaId("all")}
-              className={`min-h-10 cursor-pointer border px-3.5 font-mono text-xs uppercase tracking-wider ${
+              className={`min-h-11 cursor-pointer border px-3.5 font-mono text-xs uppercase tracking-wider ${
                 selectedCinemaId === "all"
                   ? "border-accent-lime bg-accent-lime/15 text-accent-lime"
                   : "border-border bg-bg text-fg-muted hover:text-fg"
@@ -197,7 +197,7 @@ export function CinemaCatalogClient({
                 type="button"
                 aria-pressed={selectedCinemaId === cin.id}
                 onClick={() => setSelectedCinemaId(cin.id)}
-                className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 border px-3.5 font-mono text-xs uppercase tracking-wider ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 border px-3.5 font-mono text-xs uppercase tracking-wider ${
                   selectedCinemaId === cin.id
                     ? "border-accent-lime bg-accent-lime/15 text-accent-lime"
                     : "border-border bg-bg text-fg-muted hover:text-fg"
@@ -219,7 +219,7 @@ export function CinemaCatalogClient({
                 type="button"
                 aria-pressed={selectedDate === d.dateWib}
                 onClick={() => setSelectedDate(d.dateWib)}
-                className={`inline-flex min-h-10 cursor-pointer items-center gap-2 border px-3.5 font-mono text-xs uppercase tracking-wider ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-2 border px-3.5 font-mono text-xs uppercase tracking-wider ${
                   selectedDate === d.dateWib
                     ? "border-accent-violet bg-accent-violet/20 font-bold text-fg"
                     : "border-border bg-bg text-fg-muted hover:text-fg"
