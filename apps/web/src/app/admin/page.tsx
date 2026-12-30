@@ -3,19 +3,12 @@
 import * as React from "react";
 import { animate, motion } from "motion/react";
 import { AlertTriangle, BarChart3, CheckCircle2, CreditCard, Ticket, Users } from "lucide-react";
-import { formatRupiah, ROLES, type SalesAggregate } from "@pulse/shared";
+import { formatRupiah, ROLES, type AdminShowtimeItem, type SalesAggregate } from "@pulse/shared";
 import { apiFetch } from "@/lib/api-client";
 import { duration, ease } from "@/lib/motion-tokens";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { AdminShell } from "@/components/admin/AdminShell";
 
-interface AdminEventOption {
-  id: string;
-  title: string;
-  slug: string;
-}
-
-// Animated counter via Motion animate() (A12)
 function AnimatedNumber({ value, format }: { value: number; format?: (n: number) => string }) {
   const reducedMotion = useReducedMotion();
   const [display, setDisplay] = React.useState(reducedMotion ? value : 0);
@@ -38,7 +31,7 @@ function AnimatedNumber({ value, format }: { value: number; format?: (n: number)
 
 function AdminDashboardContent() {
   const reducedMotion = useReducedMotion();
-  const [events, setEvents] = React.useState<AdminEventOption[]>([]);
+  const [showtimes, setShowtimes] = React.useState<AdminShowtimeItem[]>([]);
   const [selectedEventId, setSelectedEventId] = React.useState<string>("");
   const [sales, setSales] = React.useState<SalesAggregate | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -47,11 +40,11 @@ function AdminDashboardContent() {
     let active = true;
     (async () => {
       try {
-        const list = await apiFetch<AdminEventOption[]>("/admin/events");
+        const list = await apiFetch<AdminShowtimeItem[]>("/admin/showtimes");
         if (!active) return;
-        setEvents(list);
+        setShowtimes(list);
         if (list[0]) {
-          setSelectedEventId(list[0].id);
+          setSelectedEventId(list[0].eventId);
         }
       } finally {
         if (active) setLoading(false);
@@ -66,7 +59,7 @@ function AdminDashboardContent() {
     if (!selectedEventId) return;
     let active = true;
     (async () => {
-      const data = await apiFetch<SalesAggregate>(`/admin/events/${selectedEventId}/sales`);
+      const data = await apiFetch<SalesAggregate>(`/admin/showtimes/${selectedEventId}/sales`);
       if (active) setSales(data);
     })();
     return () => {
@@ -90,20 +83,21 @@ function AdminDashboardContent() {
 
         <div className="flex flex-col gap-1">
           <label
-            htmlFor="admin-event-select"
+            htmlFor="admin-showtime-select"
             className="font-mono text-[10px] uppercase tracking-widest text-fg-muted"
           >
-            Pilih Event
+            Pilih Jadwal Tayang
           </label>
           <select
-            id="admin-event-select"
+            id="admin-showtime-select"
             value={selectedEventId}
             onChange={(e) => setSelectedEventId(e.target.value)}
-            className="min-h-11 border border-border bg-bg-elevated px-3.5 font-mono text-xs text-fg"
+            className="min-h-11 max-w-full border border-border bg-bg-elevated px-3.5 font-mono text-xs text-fg"
           >
-            {events.map((ev) => (
-              <option key={ev.id} value={ev.id}>
-                {ev.title}
+            {showtimes.map((st) => (
+              <option key={st.id} value={st.eventId}>
+                {st.movieTitle} ({st.ageRating}) · {st.cinemaName} · {st.studioName} · {st.dateWib}{" "}
+                {st.timeWib}
               </option>
             ))}
           </select>
@@ -201,7 +195,7 @@ function AdminDashboardContent() {
             <figure className="border border-border bg-bg-elevated p-6 lg:col-span-6">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-2xl uppercase tracking-wide text-fg">
-                  PENDAPATAN PER SECTION
+                  PENDAPATAN PER KATEGORI KURSI
                 </h2>
                 <BarChart3 className="h-5 w-5 text-accent-lime" aria-hidden="true" />
               </div>
@@ -258,7 +252,7 @@ function AdminDashboardContent() {
                 <thead>
                   <tr className="border-b border-border text-fg-muted">
                     <th scope="col" className="py-2.5 pr-3">
-                      SECTION
+                      KATEGORI
                     </th>
                     <th scope="col" className="py-2.5 pr-3">
                       HARGA

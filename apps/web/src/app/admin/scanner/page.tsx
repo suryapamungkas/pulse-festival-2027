@@ -7,8 +7,8 @@ import {
   ERROR_CODES,
   formatWibDateTime,
   ROLES,
+  type AdminShowtimeItem,
   type CheckInResult,
-  type EventSummary,
 } from "@pulse/shared";
 import { apiFetch, ApiClientError } from "@/lib/api-client";
 import { spring } from "@/lib/motion-tokens";
@@ -29,7 +29,7 @@ interface ScanFeedback {
 // - Dynamically loads html5-qrcode (compatible with Chrome Android & Safari iOS)
 // - Atomic server check-in with clear GREEN (valid), YELLOW (already used + timestamp), RED (invalid)
 function ScannerContent() {
-  const [events, setEvents] = React.useState<EventSummary[]>([]);
+  const [showtimes, setShowtimes] = React.useState<AdminShowtimeItem[]>([]);
   const [selectedEventId, setSelectedEventId] = React.useState("");
   const [cameraActive, setCameraActive] = React.useState(false);
   const [cameraError, setCameraError] = React.useState<string | null>(null);
@@ -41,9 +41,9 @@ function ScannerContent() {
   const lastScannedRef = React.useRef<{ token: string; ts: number }>({ token: "", ts: 0 });
 
   React.useEffect(() => {
-    void apiFetch<EventSummary[]>("/events").then((list) => {
-      setEvents(list);
-      if (list[0]) setSelectedEventId(list[0].id);
+    void apiFetch<AdminShowtimeItem[]>("/admin/showtimes").then((list) => {
+      setShowtimes(list);
+      if (list[0]) setSelectedEventId(list[0].eventId);
     });
   }, []);
 
@@ -165,23 +165,24 @@ function ScannerContent() {
         </h1>
       </div>
 
-      {/* Event Selector (matches eventId strictly per AGENTS.md 14.3) */}
+      {/* Showtime Selector (matches eventId strictly per AGENTS.md 14.3) */}
       <div className="border border-border bg-bg-elevated p-4">
         <label
-          htmlFor="scanner-event"
+          htmlFor="scanner-showtime"
           className="block font-mono text-xs uppercase tracking-widest text-fg-muted"
         >
-          Event Aktif di Gerbang Ini
+          Jadwal Tayang Aktif di Pintu Studio
         </label>
         <select
-          id="scanner-event"
+          id="scanner-showtime"
           value={selectedEventId}
           onChange={(e) => setSelectedEventId(e.target.value)}
           className="mt-2 min-h-11 w-full border border-border bg-bg px-3.5 font-mono text-xs text-fg"
         >
-          {events.map((ev) => (
-            <option key={ev.id} value={ev.id}>
-              {ev.title}
+          {showtimes.map((st) => (
+            <option key={st.id} value={st.eventId}>
+              {st.movieTitle} ({st.ageRating}) · {st.cinemaName} · {st.studioName} · {st.dateWib}{" "}
+              {st.timeWib}
             </option>
           ))}
         </select>

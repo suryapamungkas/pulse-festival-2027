@@ -76,7 +76,7 @@ function AdminOrdersContent() {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`min-h-9 cursor-pointer border px-3 font-mono text-[11px] uppercase tracking-wider ${
+              className={`min-h-11 cursor-pointer border px-3 font-mono text-[11px] uppercase tracking-wider ${
                 statusFilter === st
                   ? "border-accent-lime bg-accent-lime font-bold text-fg-on-accent"
                   : "border-border bg-bg-elevated text-fg-muted hover:text-fg"
@@ -100,7 +100,7 @@ function AdminOrdersContent() {
                 PEMBELI
               </th>
               <th scope="col" className="px-4 py-3">
-                EVENT
+                FILM / JADWAL
               </th>
               <th scope="col" className="px-4 py-3">
                 KURSI

@@ -15,8 +15,8 @@ interface AdminShellProps {
 const ADMIN_NAV = [
   { href: "/admin", label: "Ringkasan", icon: BarChart3, roles: [ROLES.ADMIN] as Role[] },
   {
-    href: "/admin/events",
-    label: "Event & Section",
+    href: "/admin/showtimes",
+    label: "Jadwal Studio",
     icon: CalendarRange,
     roles: [ROLES.ADMIN] as Role[],
   },

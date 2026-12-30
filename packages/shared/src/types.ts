@@ -1,4 +1,4 @@
-import type { BookingStatus, ErrorCode, PaymentStatus, Role, SeatDisplayStatus } from "./constants";
+import type { BookingStatus, ErrorCode, PaymentStatus, Role } from "./constants";
 
 export interface ApiSuccessResponse<T, M = Record<string, unknown>> {
   data: T;
@@ -27,96 +27,6 @@ export interface UserProfile {
 export interface AuthSessionResponse {
   accessToken: string;
   user: UserProfile;
-}
-
-export interface ArtistItem {
-  id: string;
-  name: string;
-  genre: string;
-  stage: string;
-  day: number;
-  timeSlot: string;
-  imageUrl: string;
-  accentColor: string;
-  bio: string;
-  order: number;
-}
-
-export interface ScheduleSlotItem {
-  id: string;
-  day: number;
-  dateLabel: string;
-  startTime: string;
-  endTime: string;
-  stage: string;
-  artistName: string;
-  genre: string;
-  highlight: boolean;
-}
-
-export interface FaqItemDto {
-  id: string;
-  question: string;
-  answer: string;
-  order: number;
-}
-
-export interface SectionSummary {
-  id: string;
-  eventId: string;
-  name: string;
-  price: number;
-  color: string;
-  totalSeats: number;
-  availableSeats: number;
-  heldSeats: number;
-  soldSeats: number;
-}
-
-export interface EventSummary {
-  id: string;
-  slug: string;
-  title: string;
-  venue: string;
-  startAt: string;
-  endAt: string;
-  description: string;
-  bannerUrl: string | null;
-  published: boolean;
-  minPrice: number;
-  maxPrice: number;
-  totalSeats: number;
-  remainingSeats: number;
-  sections: SectionSummary[];
-}
-
-export interface EventDetail extends EventSummary {
-  artists: ArtistItem[];
-  schedules: ScheduleSlotItem[];
-  faqs: FaqItemDto[];
-}
-
-export interface SeatMapItem {
-  id: string;
-  sectionId: string;
-  sectionName: string;
-  sectionColor: string;
-  price: number;
-  row: string;
-  number: number;
-  x: number;
-  y: number;
-  status: SeatDisplayStatus;
-}
-
-export interface EventSeatsSnapshot {
-  eventId: string;
-  eventSlug: string;
-  eventTitle: string;
-  venue: string;
-  sections: SectionSummary[];
-  seats: SeatMapItem[];
-  serverTime: string;
 }
 
 export interface BookingSeatDetail {
