@@ -8,13 +8,13 @@ export default function NotFound() {
         HALAMAN TIDAK DITEMUKAN
       </h1>
       <p className="mt-3 text-sm text-fg-muted">
-        Tautan yang Anda buka mungkin sudah berpindah atau event belum dipublikasikan.
+        Tautan yang Anda buka mungkin sudah berpindah atau jadwal tayang tidak tersedia.
       </p>
       <Link
         href="/"
         className="mt-7 inline-flex min-h-12 items-center border border-accent-lime bg-accent-lime px-7 font-mono text-xs font-bold uppercase tracking-widest text-fg-on-accent"
       >
-        Kembali ke Beranda
+        Lihat Jadwal PULSE Cinema
       </Link>
     </div>
   );

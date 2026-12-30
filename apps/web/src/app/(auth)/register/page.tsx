@@ -59,10 +59,10 @@ function RegisterFormContent() {
           AKUN PENGUNJUNG BARU
         </div>
         <h1 className="mt-2 font-display text-4xl uppercase tracking-wide text-fg">
-          DAFTAR PULSE 2027
+          DAFTAR PULSE CINEMA
         </h1>
         <p className="mt-2 text-sm text-fg-muted">
-          Buat akun untuk mengamankan tiket konser dan akses QR check-in eksklusif.
+          Buat akun untuk memesan kursi bioskop Studio 3D dan akses tiket QR check-in eksklusif.
         </p>
 
         {serverError ? (

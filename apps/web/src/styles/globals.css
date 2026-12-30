@@ -183,40 +183,7 @@ dialog.pulse-bottom-sheet::backdrop {
   background-size: 64px 64px;
 }
 
-/* Static CSS hero fallback gradient (A01 fallback / reduced motion / low-end device) */
-.pulse-hero-fallback {
-  background:
-    radial-gradient(circle at 20% 25%, var(--glow-violet), transparent 48%),
-    radial-gradient(circle at 80% 30%, var(--glow-pink), transparent 44%),
-    radial-gradient(circle at 52% 85%, var(--glow-lime), transparent 45%), var(--bg);
-}
-
-/* Accordion smooth height via grid-template-rows (AGENTS.md 7.1: NO height animation) */
-.accordion-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.accordion-panel[data-open="true"] {
-  grid-template-rows: 1fr;
-}
-
-.accordion-panel-inner {
-  overflow: hidden;
-}
-
-/* Clip-path artist reveal (A05) */
-.clip-reveal {
-  clip-path: inset(100% 0 0 0);
-  transition: clip-path 0.75s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.clip-reveal[data-visible="true"] {
-  clip-path: inset(0 0 0 0);
-}
-
-/* 3D ticket card flip + holographic shimmer (A11) */
+/* 3D ticket card flip + holographic shimmer */
 .ticket-scene {
   perspective: 1200px;
   contain: layout style;
@@ -264,55 +231,13 @@ dialog.pulse-bottom-sheet::backdrop {
   }
 }
 
-/* Infinite marquee for About section */
-@keyframes marqueeSlide {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-.pulse-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marqueeSlide 28s linear infinite;
-}
-
-.pulse-marquee-track:hover {
-  animation-play-state: paused;
-}
-
-/* Below-the-fold containment optimization (modern-web-guidance defer-rendering-heavy-content) */
-.defer-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 720px;
-}
-
-/* 3D Arena offscreen background processing containment (modern-web-guidance efficient-background-processing) */
-.arena-3d-container {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 520px;
-}
-
-/* Strict reduced-motion compliance (AGENTS.md 6.4) */
+/* Strict reduced-motion compliance */
 @media (prefers-reduced-motion: reduce) {
-  .accordion-panel {
-    transition: none;
-  }
-  .clip-reveal {
-    clip-path: inset(0 0 0 0);
-    transition: opacity 0.15s ease;
-  }
   .ticket-flipper {
     transition: transform 0.15s ease;
   }
   .holo-shimmer {
     animation: none;
     background: none;
-  }
-  .pulse-marquee-track {
-    animation: none;
   }
 }

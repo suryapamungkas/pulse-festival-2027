@@ -38,15 +38,15 @@ export const metadata: Metadata = {
   authors: [{ name: "Nur Hidayat Surya Pamungkas" }],
   creator: "Nur Hidayat Surya Pamungkas",
   title: {
-    default: "PULSE FESTIVAL 2027 — Neon-Brutalist Electronic Music Festival",
-    template: "%s | PULSE FESTIVAL 2027",
+    default: "PULSE CINEMA — Studio 3D Pemesanan Tiket Bioskop",
+    template: "%s | PULSE CINEMA",
   },
   description:
-    "Tiga malam frekuensi elektronik brutalist di JIExpo Kemayoran, Jakarta. Pilih kursi real-time, checkout aman Midtrans, dan tiket QR bertanda tangan kriptografi.",
+    "Platform pemesanan tiket bioskop Studio 3D interaktif di Surabaya dan Jakarta. Cek pandangan kursi FOV 60° langsung ke layar 2,39:1, kunci kursi real-time, checkout aman Midtrans, dan tiket QR kriptografi.",
   openGraph: {
-    title: "PULSE FESTIVAL 2027 — Jakarta",
+    title: "PULSE CINEMA — Studio 3D Interaktif",
     description:
-      "14–16 Agustus 2027 · JIExpo Kemayoran, Jakarta. Panggung monolit neon dan pengalaman booking kursi real-time 60fps.",
+      "Surabaya & Jakarta · Pilih kursi di Studio 3D, cek pandangan langsung ke layar, dan pesan tiket bioskop real-time.",
     images: [{ url: "/images/event-banner.jpg", width: 1280, height: 720 }],
     locale: "id_ID",
     type: "website",

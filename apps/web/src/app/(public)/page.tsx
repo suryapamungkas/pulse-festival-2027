@@ -1,18 +1,18 @@
-import { fetchLandingData } from "@/lib/public-data";
-import { HeroSection } from "@/components/sections/HeroSection";
-import { CountdownSection } from "@/components/sections/CountdownSection";
-import { AboutSection } from "@/components/sections/AboutSection";
-import { LineupSection } from "@/components/sections/LineupSection";
-import { ScheduleSection } from "@/components/sections/ScheduleSection";
-import { VenueSection } from "@/components/sections/VenueSection";
-import { TicketsCtaSection } from "@/components/sections/TicketsCtaSection";
-import { FaqSection } from "@/components/sections/FaqSection";
-import { FooterSection } from "@/components/sections/FooterSection";
+import type { City } from "@pulse/shared";
+import { fetchCinemaCatalog } from "@/lib/cinema-data";
+import { CinemaCatalogClient } from "@/components/cinema/CinemaCatalogClient";
+import { CinemaFooter } from "@/components/cinema/CinemaFooter";
 
 export const dynamic = "force-dynamic";
 
-export default async function LandingPage() {
-  const { mainEvent, otherEvents, serverTime, showcaseMode } = await fetchLandingData();
+interface PageProps {
+  searchParams: Promise<{ city?: string; date?: string }>;
+}
+
+export default async function HomePage({ searchParams }: PageProps) {
+  const { city, date } = await searchParams;
+  const initialCity: City = city === "jakarta" ? "jakarta" : "surabaya";
+  const { catalog, showcaseMode } = await fetchCinemaCatalog(initialCity, date);
 
   return (
     <>
@@ -22,19 +22,16 @@ export default async function LandingPage() {
           className="border-b border-accent-violet/40 bg-bg-elevated px-4 py-2 text-center font-mono text-[11px] uppercase tracking-widest text-fg-muted"
         >
           <span className="font-bold text-accent-violet">MODE SHOWCASE</span> · Eksplorasi penuh
-          Landing Page, Denah 2D & Arena 3D aktif — hubungkan server API untuk booking & pembayaran
-          live.
+          Jadwal Film, Denah 2D & Studio 3D PULSE Cinema aktif — hubungkan server API untuk booking
+          real-time & pembayaran Midtrans.
         </div>
       ) : null}
-      <HeroSection event={mainEvent} />
-      <CountdownSection targetIso={mainEvent.startAt} initialServerIso={serverTime} />
-      <AboutSection />
-      <LineupSection artists={mainEvent.artists} />
-      <ScheduleSection schedules={mainEvent.schedules} />
-      <VenueSection venue={mainEvent.venue} eventSlug={mainEvent.slug} />
-      <TicketsCtaSection event={mainEvent} otherEvents={otherEvents} />
-      <FaqSection faqs={mainEvent.faqs} />
-      <FooterSection />
+      <CinemaCatalogClient
+        initialCatalog={catalog}
+        initialCity={initialCity}
+        showcaseMode={showcaseMode}
+      />
+      <CinemaFooter />
     </>
   );
 }

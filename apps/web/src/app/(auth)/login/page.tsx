@@ -59,10 +59,11 @@ function LoginFormContent() {
           AUTENTIKASI AMAN
         </div>
         <h1 className="mt-2 font-display text-4xl uppercase tracking-wide text-fg">
-          MASUK KE PULSE
+          MASUK KE PULSE CINEMA
         </h1>
         <p className="mt-2 text-sm text-fg-muted">
-          Masuk untuk memesan kursi real-time, melihat tiket QR, atau mengakses panel operasional.
+          Masuk untuk memesan kursi studio 3D real-time, melihat tiket QR, atau mengakses panel
+          operasional.
         </p>
 
         {serverError ? (

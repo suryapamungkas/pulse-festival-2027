@@ -1,47 +1,43 @@
 import Link from "next/link";
 
-export function FooterSection() {
+export function CinemaFooter() {
   return (
-    <footer className="bg-bg-elevated px-4 py-14 sm:px-6 lg:px-8">
+    <footer className="border-t border-border bg-bg-elevated px-4 py-14 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="grid gap-10 border-b border-border pb-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <p className="font-display text-4xl uppercase tracking-wider text-fg">
-              PULSE <span className="text-accent-lime">FESTIVAL 2027</span>
+              PULSE <span className="text-accent-lime">CINEMA</span>
             </p>
             <p className="mt-3 max-w-sm text-sm text-fg-muted">
-              Pengalaman festival musik elektronik malam hari di JIExpo Kemayoran, Jakarta. Didukung
-              sistem booking real-time bebas double-booking dan verifikasi QR kriptografi.
+              Platform pemesanan tiket bioskop Studio 3D interaktif di Surabaya dan Jakarta. Cek
+              pandangan kursi langsung ke layar 2,39:1, kunci kursi real-time bebas double-booking,
+              dan tiket QR bertanda tangan kriptografi.
             </p>
           </div>
 
           <nav
             aria-label="Footer Navigasi"
-            className="grid grid-cols-2 gap-8 md:col-span-7 sm:grid-cols-3"
+            className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7"
           >
             <div>
               <h3 className="font-mono text-xs font-bold uppercase tracking-widest text-accent-lime">
-                Eksplorasi
+                Bioskop & Jadwal
               </h3>
               <ul className="mt-3 space-y-2 text-sm text-fg-muted">
                 <li>
-                  <Link href="/#lineup" className="hover:text-fg">
-                    Lineup Artis
+                  <Link href="/" className="hover:text-fg">
+                    Sedang Tayang
                   </Link>
                 </li>
                 <li>
-                  <Link href="/#jadwal" className="hover:text-fg">
-                    Jadwal 3 Hari
+                  <Link href="/?city=surabaya" className="hover:text-fg">
+                    PULSE Cinema Surabaya
                   </Link>
                 </li>
                 <li>
-                  <Link href="/events/pulse-festival-2027" className="hover:text-fg">
-                    Detail Event
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/events/pulse-festival-2027/seats" className="hover:text-fg">
-                    Denah Kursi Live
+                  <Link href="/?city=jakarta" className="hover:text-fg">
+                    PULSE Cinema Jakarta
                   </Link>
                 </li>
               </ul>
@@ -49,7 +45,7 @@ export function FooterSection() {
 
             <div>
               <h3 className="font-mono text-xs font-bold uppercase tracking-widest text-accent-lime">
-                Akun
+                Akun Penonton
               </h3>
               <ul className="mt-3 space-y-2 text-sm text-fg-muted">
                 <li>
@@ -64,7 +60,7 @@ export function FooterSection() {
                 </li>
                 <li>
                   <Link href="/account/tickets" className="hover:text-fg">
-                    Tiket Saya
+                    Tiket Saya (QR)
                   </Link>
                 </li>
               </ul>
@@ -97,7 +93,7 @@ export function FooterSection() {
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-fg-muted">
           <p>
-            © 2026–2027 PULSE Festival 2027 · Dibangun oleh{" "}
+            © 2026–2027 PULSE Cinema · Dibangun oleh{" "}
             <strong className="text-fg">Nur Hidayat Surya Pamungkas</strong>. Pembayaran diproses
             dalam mode Midtrans Sandbox.
           </p>

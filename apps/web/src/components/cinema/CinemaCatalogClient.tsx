@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Calendar, Clock, Film, MapPin, Sparkles } from "lucide-react";
+import { Calendar, Clock, Eye, Film, MapPin, ShieldCheck, Sparkles, Video } from "lucide-react";
 import { formatRupiah, type CinemaCatalogResponse, type City } from "@pulse/shared";
 import { apiFetch } from "@/lib/api-client";
 import { getShowcaseCinemaCatalog } from "@/lib/cinema-showcase-fallback";
@@ -76,8 +76,25 @@ export function CinemaCatalogClient({
     [showcaseMode],
   );
 
+  // Keep synced when user clicks Surabaya/Jakarta links in Navbar (/?city=...)
+  React.useEffect(() => {
+    setCity(initialCity);
+    setCatalog(initialCatalog);
+    setSelectedCinemaId("all");
+    setSelectedDate((prev) =>
+      initialCatalog.showtimes.some((st) => st.dateWib === prev)
+        ? prev
+        : (initialCatalog.showtimes[0]?.dateWib ?? ""),
+    );
+  }, [initialCity, initialCatalog]);
+
   React.useEffect(() => {
     try {
+      const urlHasCity = new URLSearchParams(window.location.search).has("city");
+      if (urlHasCity) {
+        window.localStorage.setItem(CITY_STORAGE_KEY, initialCity);
+        return;
+      }
       const saved = window.localStorage.getItem(CITY_STORAGE_KEY);
       if ((saved === "surabaya" || saved === "jakarta") && saved !== initialCity) {
         void loadCityCatalog(saved);
@@ -143,6 +160,48 @@ export function CinemaCatalogClient({
             Pilih kota, lokasi PULSE Cinema, film, tanggal, dan jam tayang WIB — lalu jelajahi
             studio 3D serta sudut pandang layar langsung dari kursi Anda sebelum checkout.
           </p>
+
+          {/* Studio 3D Feature Highlights Strip */}
+          <div className="mt-6 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                icon: Eye,
+                title: "Pandangan Kursi 60°",
+                desc: "Cek sudut & jarak layar langsung dari tiap kursi",
+              },
+              {
+                icon: Video,
+                title: "Studio 3D Interaktif",
+                desc: "Putar 360°, layar 2,39:1, lampu terang & gelap",
+              },
+              {
+                icon: Sparkles,
+                title: "Reguler, Sweetbox & Premiere",
+                desc: "Sofa pasangan, recliner kulit, & ruang kursi roda",
+              },
+              {
+                icon: ShieldCheck,
+                title: "Real-Time Bebas Ganda",
+                desc: "Kunci atomik 10 menit, Midtrans & tiket QR",
+              },
+            ].map((feat) => {
+              const Icon = feat.icon;
+              return (
+                <div
+                  key={feat.title}
+                  className="flex items-start gap-2.5 border border-border bg-bg/75 px-3.5 py-3"
+                >
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent-lime" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-fg">
+                      {feat.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-fg-muted">{feat.desc}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
           {/* Step 1: City Switcher (AC-01: dynamic city price update without page reload) */}
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -258,7 +317,10 @@ export function CinemaCatalogClient({
       </section>
 
       {/* Movie Cards + Dynamic Showtimes */}
-      <section className="mx-auto mt-10 max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section
+        id="jadwal-tayang"
+        className="mx-auto mt-10 max-w-7xl scroll-mt-20 px-4 sm:px-6 lg:px-8"
+      >
         <div className="grid gap-6 md:grid-cols-2">
           {catalog.movies.map((movie) => {
             const movieShowtimes = filteredShowtimes.filter((st) => st.movieId === movie.id);
@@ -313,7 +375,7 @@ export function CinemaCatalogClient({
                       {movieShowtimes.map((st) => (
                         <Link
                           key={st.id}
-                          href={`/cinema/showtimes/${st.id}/seats`}
+                          href={`/showtimes/${st.id}/seats`}
                           className="group flex flex-col justify-between border border-border bg-bg-elevated p-3 transition-colors hover:border-accent-lime"
                         >
                           <div className="flex items-center justify-between gap-2">

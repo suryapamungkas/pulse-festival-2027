@@ -12,25 +12,6 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     void bootstrapAuth();
   }, [bootstrapAuth]);
 
-  React.useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-
-    let cancelled = false;
-    let cleanup: (() => void) | undefined;
-
-    void import("@/lib/smooth-scroll").then(({ initSmoothScroll }) => {
-      if (cancelled) return;
-      cleanup = initSmoothScroll();
-    });
-
-    return () => {
-      cancelled = true;
-      cleanup?.();
-    };
-  }, []);
-
   return (
     <MotionConfig reducedMotion="user">
       {children}

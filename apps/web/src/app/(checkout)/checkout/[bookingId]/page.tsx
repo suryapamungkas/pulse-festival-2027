@@ -91,9 +91,7 @@ export default function CheckoutPage() {
   React.useEffect(() => {
     if (!booking || booking.status !== BOOKING_STATUS.PENDING) return;
 
-    const backHref = booking.showtimeId
-      ? `/cinema/showtimes/${booking.showtimeId}/seats`
-      : `/events/${booking.eventSlug}/seats`;
+    const backHref = booking.showtimeId ? `/showtimes/${booking.showtimeId}/seats` : "/";
     const expiresMs = Date.parse(booking.expiresAt);
     const tick = () => {
       const serverNow = Date.now() + serverOffsetRef.current;
@@ -232,11 +230,7 @@ export default function CheckoutPage() {
         title: "Booking dibatalkan",
         description: "Kursi telah dilepas kembali.",
       });
-      router.push(
-        booking.showtimeId
-          ? `/cinema/showtimes/${booking.showtimeId}/seats`
-          : `/events/${booking.eventSlug}/seats`,
-      );
+      router.push(booking.showtimeId ? `/showtimes/${booking.showtimeId}/seats` : "/");
     } catch (err) {
       pushToast({
         variant: "error",
@@ -263,10 +257,10 @@ export default function CheckoutPage() {
         <h1 className="mt-4 font-display text-4xl uppercase text-fg">CHECKOUT TIDAK TERSEDIA</h1>
         <p className="mt-2 text-sm text-fg-muted">{errorMsg ?? "Booking tidak ditemukan."}</p>
         <Link
-          href="/events/pulse-festival-2027/seats"
+          href="/"
           className="mt-6 inline-flex min-h-11 items-center border border-accent-lime bg-accent-lime px-6 font-mono text-xs font-bold uppercase tracking-widest text-fg-on-accent"
         >
-          Kembali ke Denah Kursi
+          Kembali ke Jadwal Film
         </Link>
       </div>
     );
@@ -313,7 +307,7 @@ export default function CheckoutPage() {
           <p className="mx-auto mt-3 max-w-lg text-sm text-fg-muted">
             Pembayaran sebesar <strong className="text-fg">{formatRupiah(booking.total)}</strong>{" "}
             untuk <strong>{booking.eventTitle}</strong> telah terverifikasi. Tiket QR bertanda
-            tangan kriptografi siap digunakan di gerbang venue.
+            tangan kriptografi siap digunakan di pintu masuk studio.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Link
@@ -339,11 +333,7 @@ export default function CheckoutPage() {
             Waktu habis dan kursi dilepas. Pilih kursi lagi di denah studio.
           </p>
           <Link
-            href={
-              booking.showtimeId
-                ? `/cinema/showtimes/${booking.showtimeId}/seats`
-                : `/events/${booking.eventSlug}/seats`
-            }
+            href={booking.showtimeId ? `/showtimes/${booking.showtimeId}/seats` : "/"}
             className="mt-6 inline-flex min-h-11 items-center border border-accent-lime bg-accent-lime px-6 font-mono text-xs font-bold uppercase tracking-widest text-fg-on-accent"
           >
             Pilih Kursi Lagi

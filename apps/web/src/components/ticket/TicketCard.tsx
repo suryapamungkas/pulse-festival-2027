@@ -244,7 +244,7 @@ export function TicketCard({ ticket }: TicketCardProps) {
       >
         <div className="flex flex-col items-center text-center text-fg-on-accent">
           <p className="font-mono text-xs font-bold uppercase tracking-[0.25em]">
-            PULSE FESTIVAL · GATE CHECK-IN
+            PULSE CINEMA · STUDIO CHECK-IN
           </p>
           <h2 className="mt-1 font-display text-4xl uppercase">{ticket.eventTitle}</h2>
           <p className="mt-1 font-mono text-sm font-bold">

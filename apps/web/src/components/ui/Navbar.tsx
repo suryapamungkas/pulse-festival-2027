@@ -11,10 +11,9 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useToastStore } from "@/stores/toast-store";
 
 const NAV_LINKS = [
-  { href: "/", label: "Beranda" },
-  { href: "/events/pulse-festival-2027", label: "Event & Tiket" },
-  { href: "/events/pulse-festival-2027/seats", label: "Denah Kursi" },
-  { href: "/cinema", label: "Bioskop" },
+  { href: "/", label: "Jadwal Film" },
+  { href: "/?city=surabaya", label: "Surabaya" },
+  { href: "/?city=jakarta", label: "Jakarta" },
 ];
 
 export function Navbar() {
@@ -72,13 +71,13 @@ export function Navbar() {
             P
           </span>
           <span className="font-display text-2xl uppercase tracking-wider text-fg">
-            PULSE <span className="text-accent-lime">2027</span>
+            PULSE <span className="text-accent-lime">CINEMA</span>
           </span>
         </Link>
 
         <nav aria-label="Utama" className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map((item) => {
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const active = item.href === "/" && pathname === "/";
             return (
               <Link
                 key={item.href}
@@ -158,11 +157,11 @@ export function Navbar() {
                 Masuk
               </Link>
               <Link
-                href="/events/pulse-festival-2027/seats"
+                href="/#jadwal-tayang"
                 className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap border border-accent-lime bg-accent-lime px-4 font-mono text-xs font-bold uppercase tracking-widest text-fg-on-accent transition-transform hover:scale-[1.02] active:scale-[0.98]"
               >
                 <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
-                Beli Tiket
+                Pesan Tiket
               </Link>
             </>
           )}

@@ -308,7 +308,7 @@ export function CinemaSeatMapExperience({
         description: "Akun diperlukan untuk mengunci kursi selama 10 menit.",
       });
       router.push(
-        `/login?redirect=${encodeURIComponent(`/cinema/showtimes/${initialSnapshot.showtimeId}/seats`)}`,
+        `/login?redirect=${encodeURIComponent(`/showtimes/${initialSnapshot.showtimeId}/seats`)}`,
       );
       return;
     }
@@ -379,7 +379,7 @@ export function CinemaSeatMapExperience({
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <Link
-              href={`/cinema?city=${initialSnapshot.city}`}
+              href={`/?city=${initialSnapshot.city}`}
               className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-fg-muted hover:text-accent-lime"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

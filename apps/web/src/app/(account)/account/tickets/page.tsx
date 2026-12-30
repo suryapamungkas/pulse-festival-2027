@@ -79,11 +79,11 @@ export default function MyTicketsPage() {
           <h1 className="mt-2 font-display text-5xl uppercase tracking-wide text-fg">TIKET SAYA</h1>
         </div>
         <Link
-          href="/events/pulse-festival-2027/seats"
+          href="/"
           className="inline-flex min-h-11 items-center gap-2 border border-accent-lime bg-accent-lime px-5 font-mono text-xs font-bold uppercase tracking-widest text-fg-on-accent"
         >
           <Ticket className="h-4 w-4" aria-hidden="true" />
-          Pesan Tiket Lagi
+          Pesan Tiket Film
         </Link>
       </div>
 
@@ -103,13 +103,13 @@ export default function MyTicketsPage() {
           <Ticket className="mx-auto h-10 w-10 text-fg-muted" aria-hidden="true" />
           <h2 className="mt-4 font-display text-3xl uppercase text-fg">BELUM ADA TIKET AKTIF</h2>
           <p className="mt-2 text-sm text-fg-muted">
-            Pilih kursi favorit Anda di denah interaktif PULSE Festival 2027.
+            Pilih film, jadwal tayang, dan kursi favorit Anda di Studio 3D PULSE Cinema.
           </p>
           <Link
-            href="/events/pulse-festival-2027/seats"
+            href="/"
             className="mt-6 inline-flex min-h-11 items-center border border-accent-lime bg-accent-lime px-6 font-mono text-xs font-bold uppercase tracking-widest text-fg-on-accent"
           >
-            Jelajahi Denah Kursi
+            Lihat Jadwal Film
           </Link>
         </div>
       ) : (

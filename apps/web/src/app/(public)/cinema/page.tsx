@@ -1,34 +1,14 @@
-import type { Metadata } from "next";
-import type { City } from "@pulse/shared";
-import { fetchCinemaCatalog } from "@/lib/cinema-data";
-import { CinemaCatalogClient } from "@/components/cinema/CinemaCatalogClient";
-import { FooterSection } from "@/components/sections/FooterSection";
-
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "PULSE Cinema — Studio 3D Pemesanan Tiket Bioskop",
-  description:
-    "Pilih kota Surabaya atau Jakarta, film, jadwal tayang WIB, dan cek pandangan kursi bioskop secara langsung dalam Studio 3D interaktif.",
-};
+import { redirect } from "next/navigation";
 
 interface PageProps {
-  searchParams: Promise<{ city?: string }>;
+  searchParams: Promise<{ city?: string; date?: string }>;
 }
 
-export default async function CinemaCatalogPage({ searchParams }: PageProps) {
-  const { city } = await searchParams;
-  const initialCity: City = city === "jakarta" ? "jakarta" : "surabaya";
-  const { catalog, showcaseMode } = await fetchCinemaCatalog(initialCity);
-
-  return (
-    <>
-      <CinemaCatalogClient
-        initialCatalog={catalog}
-        initialCity={initialCity}
-        showcaseMode={showcaseMode}
-      />
-      <FooterSection />
-    </>
-  );
+export default async function LegacyCinemaRedirectPage({ searchParams }: PageProps) {
+  const { city, date } = await searchParams;
+  const params = new URLSearchParams();
+  if (city === "surabaya" || city === "jakarta") params.set("city", city);
+  if (date) params.set("date", date);
+  const qs = params.toString();
+  redirect(qs ? `/?${qs}` : "/");
 }
