@@ -4,7 +4,11 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, CalendarRange, ClipboardList, QrCode, ShieldAlert } from "lucide-react";
-import { ROLES, type Role } from "@pulse/shared";
+import { ROLES, type AdminShowtimeItem, type Role } from "@pulse/shared";
+
+export function formatAdminShowtimeLabel(st: AdminShowtimeItem): string {
+  return `${st.movieTitle} (${st.ageRating}) · ${st.cinemaName} · ${st.studioName} · ${st.dateWib} ${st.timeWib}`;
+}
 import { useAuthStore } from "@/stores/auth-store";
 
 interface AdminShellProps {

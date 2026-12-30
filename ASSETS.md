@@ -23,7 +23,7 @@ Seluruh aset di bawah ini adalah **karya orisinal buatan sendiri / prosedural** 
 
 | Poster Film              | Lokasi                                                   | Ukuran    | Asal & Lisensi                                | Digunakan Untuk                                                 |
 | ------------------------ | -------------------------------------------------------- | --------- | --------------------------------------------- | --------------------------------------------------------------- |
-| Lentera Langit Nusantara | `apps/web/public/images/poster-lentera-langit.jpg`       | 877.791 B | Orisinal buatan sendiri untuk PULSE — **MIT** | Poster film _Lentera Langit Nusantara_ (SU) & gambar Open Graph |
-| Frekuensi Senja          | `apps/web/public/images/poster-frekuensi-senja.jpg`      | 909.637 B | Orisinal buatan sendiri untuk PULSE — **MIT** | Poster film _Frekuensi Senja_ (13+)                             |
-| Nocturne: Garis Merah    | `apps/web/public/images/poster-nocturne-garis-merah.jpg` | 815.982 B | Orisinal buatan sendiri untuk PULSE — **MIT** | Poster film _Nocturne: Garis Merah_ (17+)                       |
-| Monolit Tengah Malam     | `apps/web/public/images/poster-monolit-tengah-malam.jpg` | 766.678 B | Orisinal buatan sendiri untuk PULSE — **MIT** | Poster film _Monolit Tengah Malam_ (21+)                        |
+| Lentera Langit Nusantara | `apps/web/public/images/poster-lentera-langit.jpg`       | 156.319 B | Orisinal buatan sendiri untuk PULSE — **MIT** | Poster film _Lentera Langit Nusantara_ (SU) & gambar Open Graph |
+| Frekuensi Senja          | `apps/web/public/images/poster-frekuensi-senja.jpg`      | 170.340 B | Orisinal buatan sendiri untuk PULSE — **MIT** | Poster film _Frekuensi Senja_ (13+)                             |
+| Nocturne: Garis Merah    | `apps/web/public/images/poster-nocturne-garis-merah.jpg` | 109.071 B | Orisinal buatan sendiri untuk PULSE — **MIT** | Poster film _Nocturne: Garis Merah_ (17+)                       |
+| Monolit Tengah Malam     | `apps/web/public/images/poster-monolit-tengah-malam.jpg` | 103.057 B | Orisinal buatan sendiri untuk PULSE — **MIT** | Poster film _Monolit Tengah Malam_ (21+)                        |

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion, type HTMLMotionProps } from "motion/react";
+import { m, type HTMLMotionProps } from "motion/react";
 import { spring } from "@/lib/motion-tokens";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
@@ -49,7 +49,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const isDisabled = disabled || loading;
 
     return (
-      <motion.button
+      <m.button
         ref={ref}
         type={type}
         disabled={isDisabled}
@@ -70,7 +70,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ) : (
           children
         )}
-      </motion.button>
+      </m.button>
     );
   },
 );

@@ -14,7 +14,6 @@ import {
   getEventRoom,
   REALTIME_NAMESPACE,
   SOCKET_EVENTS,
-  type QuotaUpdatedPayload,
   type RoomJoinPayload,
   type RoomLeavePayload,
   type SeatHeldPayload,
@@ -138,40 +137,5 @@ export class RealtimeGateway implements OnGatewayInit {
 
   emitSeatSold(payload: SeatSoldPayload): void {
     this.server?.to(getEventRoom(payload.eventId)).emit(SOCKET_EVENTS.SEAT_SOLD, payload);
-  }
-
-  async emitSectionQuotas(eventId: string, sectionIds: string[]): Promise<void> {
-    const uniqueSectionIds = Array.from(new Set(sectionIds));
-    if (uniqueSectionIds.length === 0) return;
-
-    const heldSet = await this.redis.getHeldSeatIdsForEvent(eventId);
-    const dbPending = await this.prisma.bookingSeat.findMany({
-      where: {
-        isActive: true,
-        booking: { eventId, status: BookingStatus.PENDING, expiresAt: { gt: new Date() } },
-        eventSeat: { sectionId: { in: uniqueSectionIds } },
-      },
-      select: { eventSeatId: true },
-    });
-    for (const bs of dbPending) heldSet.add(bs.eventSeatId);
-
-    const seats = await this.prisma.eventSeat.findMany({
-      where: { sectionId: { in: uniqueSectionIds } },
-      select: { id: true, sectionId: true, status: true },
-    });
-
-    const remainingBySection = new Map<string, number>();
-    for (const sid of uniqueSectionIds) remainingBySection.set(sid, 0);
-
-    for (const seat of seats) {
-      if (seat.status === SeatStatus.AVAILABLE && !heldSet.has(seat.id)) {
-        remainingBySection.set(seat.sectionId, (remainingBySection.get(seat.sectionId) ?? 0) + 1);
-      }
-    }
-
-    for (const [sectionId, remaining] of remainingBySection.entries()) {
-      const payload: QuotaUpdatedPayload = { eventId, sectionId, remaining };
-      this.server?.to(getEventRoom(eventId)).emit(SOCKET_EVENTS.QUOTA_UPDATED, payload);
-    }
   }
 }

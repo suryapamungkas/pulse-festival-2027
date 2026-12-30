@@ -9,7 +9,6 @@ import {
   resolveDayType,
   validateSweetboxPairSelection,
   type BookingDetail,
-  type CinemaPricingRuleDto,
   type CreateBookingInput,
 } from "@pulse/shared";
 import { ApiException } from "@/common/api-exception";
@@ -21,7 +20,7 @@ import {
   mapPrismaAgeRating,
   mapPrismaCategory,
   mapPrismaCity,
-  mapPrismaDayType,
+  mapPrismaPricingRules,
 } from "@/modules/cinema/cinema-mappers";
 import { RealtimeGateway } from "@/modules/realtime/realtime.gateway";
 import { BookingExpiryService } from "./booking-expiry.service";
@@ -197,12 +196,7 @@ export class BookingsService implements OnModuleInit {
       this.prisma.holiday.findMany({ select: { date: true } }),
     ]);
 
-    const rules: CinemaPricingRuleDto[] = ruleRows.map((r) => ({
-      city: mapPrismaCity(r.city),
-      category: mapPrismaCategory(r.category),
-      dayType: mapPrismaDayType(r.dayType),
-      price: r.price,
-    }));
+    const rules = mapPrismaPricingRules(ruleRows);
     const holidaySet = new Set(holidayRows.map((h) => h.date));
     const dayType = resolveDayType(showtime.startAt, holidaySet);
 
@@ -295,17 +289,13 @@ export class BookingsService implements OnModuleInit {
       // Step 6: Schedule BullMQ delayed expiry job
       await this.expiryService.scheduleExpiry(created.id, holdTtlSeconds * 1000);
 
-      // Step 7: Broadcast seat:held + updated section quotas
+      // Step 7: Broadcast seat:held to connected studio viewers
       this.realtime.emitSeatHeld({
         eventId: input.eventId,
         seatIds: sortedSeatIds,
         expiresAt: expiresAt.toISOString(),
         bookingId: created.id,
       });
-      await this.realtime.emitSectionQuotas(
-        input.eventId,
-        seats.map((s) => s.sectionId),
-      );
 
       // Step 8: Return 201 booking detail
       return this.mapBookingDetail(created);
@@ -396,7 +386,6 @@ export class BookingsService implements OnModuleInit {
   ): Promise<boolean> {
     let releasedEventId: string | null = null;
     let releasedSeatIds: string[] = [];
-    let affectedSectionIds: string[] = [];
 
     const transitioned = await this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<
@@ -414,7 +403,7 @@ export class BookingsService implements OnModuleInit {
 
       const seats = await tx.bookingSeat.findMany({
         where: { bookingId, isActive: true },
-        include: { eventSeat: { select: { id: true, sectionId: true } } },
+        select: { eventSeatId: true },
       });
 
       await tx.booking.update({
@@ -428,8 +417,7 @@ export class BookingsService implements OnModuleInit {
       });
 
       releasedEventId = row.eventId;
-      releasedSeatIds = seats.map((s) => s.eventSeat.id);
-      affectedSectionIds = seats.map((s) => s.eventSeat.sectionId);
+      releasedSeatIds = seats.map((s) => s.eventSeatId);
       return true;
     });
 
@@ -440,7 +428,6 @@ export class BookingsService implements OnModuleInit {
           eventId: releasedEventId,
           seatIds: releasedSeatIds,
         });
-        await this.realtime.emitSectionQuotas(releasedEventId, affectedSectionIds);
       }
       logger.info({ bookingId, targetStatus, count: releasedSeatIds.length }, "Booking released");
     }

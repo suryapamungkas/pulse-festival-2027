@@ -1,13 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { animate, motion } from "motion/react";
+import { animate, m } from "motion/react";
 import { AlertTriangle, BarChart3, CheckCircle2, CreditCard, Ticket, Users } from "lucide-react";
 import { formatRupiah, ROLES, type AdminShowtimeItem, type SalesAggregate } from "@pulse/shared";
 import { apiFetch } from "@/lib/api-client";
 import { duration, ease } from "@/lib/motion-tokens";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShell, formatAdminShowtimeLabel } from "@/components/admin/AdminShell";
 
 function AnimatedNumber({ value, format }: { value: number; format?: (n: number) => string }) {
   const reducedMotion = useReducedMotion();
@@ -96,8 +96,7 @@ function AdminDashboardContent() {
           >
             {showtimes.map((st) => (
               <option key={st.id} value={st.eventId}>
-                {st.movieTitle} ({st.ageRating}) · {st.cinemaName} · {st.studioName} · {st.dateWib}{" "}
-                {st.timeWib}
+                {formatAdminShowtimeLabel(st)}
               </option>
             ))}
           </select>
@@ -210,7 +209,7 @@ function AdminDashboardContent() {
                         <span className="text-accent-lime">{formatRupiah(sec.revenue)}</span>
                       </div>
                       <div className="mt-2 h-6 w-full overflow-hidden border border-border bg-bg">
-                        <motion.div
+                        <m.div
                           initial={
                             reducedMotion ? { scaleX: Math.max(0.02, ratio) } : { scaleX: 0 }
                           }

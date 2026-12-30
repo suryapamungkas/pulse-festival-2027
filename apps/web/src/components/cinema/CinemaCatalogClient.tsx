@@ -7,6 +7,7 @@ import { Calendar, Clock, Eye, Film, MapPin, ShieldCheck, Sparkles, Video } from
 import { formatRupiah, type CinemaCatalogResponse, type City } from "@pulse/shared";
 import { apiFetch } from "@/lib/api-client";
 import { getShowcaseCinemaCatalog } from "@/lib/cinema-showcase-fallback";
+import { CINEMA_DAY_TYPE_LABELS } from "./cinema-palette";
 
 const CITY_STORAGE_KEY = "pulse_cinema_city";
 
@@ -15,12 +16,6 @@ interface CinemaCatalogClientProps {
   initialCity: City;
   showcaseMode?: boolean;
 }
-
-const DAY_LABELS: Record<string, string> = {
-  mon_thu: "Senin–Kamis",
-  fri: "Jumat",
-  weekend_holiday: "Akhir Pekan / Libur",
-};
 
 export function CinemaCatalogClient({
   initialCatalog,
@@ -287,7 +282,8 @@ export function CinemaCatalogClient({
                 <Calendar className="h-3.5 w-3.5 text-accent-lime" aria-hidden="true" />
                 <span>{d.dateWib}</span>
                 <span className="text-[10px] text-accent-lime">
-                  {DAY_LABELS[d.dayType] ?? d.dayType}
+                  {CINEMA_DAY_TYPE_LABELS[d.dayType as keyof typeof CINEMA_DAY_TYPE_LABELS] ??
+                    d.dayType}
                 </span>
               </button>
             ))}
@@ -304,7 +300,10 @@ export function CinemaCatalogClient({
                 className="flex items-baseline justify-between border border-border/70 bg-bg-elevated px-3.5 py-2.5"
               >
                 <span className="font-mono text-[11px] uppercase tracking-wider text-fg-muted">
-                  {item.label} ({DAY_LABELS[activeDayType] ?? activeDayType})
+                  {item.label} (
+                  {CINEMA_DAY_TYPE_LABELS[activeDayType as keyof typeof CINEMA_DAY_TYPE_LABELS] ??
+                    activeDayType}
+                  )
                 </span>
                 <span className="font-mono text-sm font-bold text-accent-lime">
                   {formatRupiah(item.price)}

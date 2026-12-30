@@ -27,7 +27,7 @@ import {
   mapPrismaAgeRating,
   mapPrismaCategory,
   mapPrismaCity,
-  mapPrismaDayType,
+  mapPrismaPricingRules,
   mapPrismaStudioType,
 } from "./cinema-mappers";
 
@@ -73,12 +73,7 @@ export class CinemaService {
       this.prisma.holiday.findMany({ orderBy: { date: "asc" } }),
     ]);
 
-    const rules: CinemaPricingRuleDto[] = ruleRows.map((r) => ({
-      city: mapPrismaCity(r.city),
-      category: mapPrismaCategory(r.category),
-      dayType: mapPrismaDayType(r.dayType),
-      price: r.price,
-    }));
+    const rules = mapPrismaPricingRules(ruleRows);
 
     const holidays = holidayRows.map((h) => ({ date: h.date, name: h.name }));
     const holidaySet = new Set(holidays.map((h) => h.date));
@@ -111,12 +106,18 @@ export class CinemaService {
       : showtimes;
 
     const eventIds = filteredShowtimes.map((st) => st.eventId);
-    const [seatCountsRaw, pendingRaw] =
+    // Aggregate seat counts in SQL via groupBy instead of fetching all 4,360 seat rows into Node RAM
+    const [sectionsRaw, groupedSeats, pendingRaw] =
       eventIds.length > 0
         ? await Promise.all([
-            this.prisma.eventSeat.findMany({
+            this.prisma.section.findMany({
+              where: { eventId: { in: eventIds } },
+              select: { id: true, eventId: true },
+            }),
+            this.prisma.eventSeat.groupBy({
+              by: ["sectionId", "status"],
               where: { section: { eventId: { in: eventIds } } },
-              select: { id: true, status: true, section: { select: { eventId: true } } },
+              _count: { _all: true },
             }),
             this.prisma.bookingSeat.findMany({
               where: {
@@ -127,31 +128,35 @@ export class CinemaService {
                   expiresAt: { gt: new Date() },
                 },
               },
-              select: { eventSeatId: true, booking: { select: { eventId: true } } },
+              select: { booking: { select: { eventId: true } } },
             }),
           ])
-        : [[], []];
+        : [[], [], []];
 
-    const heldByEvent = new Map<string, Set<string>>();
+    const sectionToEvent = new Map(sectionsRaw.map((sec) => [sec.id, sec.eventId]));
+    const pendingByEvent = new Map<string, number>();
     for (const row of pendingRaw) {
-      let set = heldByEvent.get(row.booking.eventId);
-      if (!set) {
-        set = new Set<string>();
-        heldByEvent.set(row.booking.eventId, set);
-      }
-      set.add(row.eventSeatId);
+      const evId = row.booking.eventId;
+      pendingByEvent.set(evId, (pendingByEvent.get(evId) ?? 0) + 1);
     }
 
     const countsByEvent = new Map<string, { total: number; available: number }>();
-    for (const seat of seatCountsRaw) {
-      const eventId = seat.section.eventId;
+    for (const group of groupedSeats) {
+      const eventId = sectionToEvent.get(group.sectionId);
+      if (!eventId) continue;
       const bucket = countsByEvent.get(eventId) ?? { total: 0, available: 0 };
-      bucket.total += 1;
-      const heldSet = heldByEvent.get(eventId);
-      if (seat.status === SeatStatus.AVAILABLE && !heldSet?.has(seat.id)) {
-        bucket.available += 1;
+      const count = group._count._all;
+      bucket.total += count;
+      if (group.status === SeatStatus.AVAILABLE) {
+        bucket.available += count;
       }
       countsByEvent.set(eventId, bucket);
+    }
+    for (const [eventId, pendingCount] of pendingByEvent) {
+      const bucket = countsByEvent.get(eventId);
+      if (bucket) {
+        bucket.available = Math.max(0, bucket.available - pendingCount);
+      }
     }
 
     return {

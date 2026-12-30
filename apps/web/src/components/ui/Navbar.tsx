@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { LogOut, Menu, QrCode, Shield, Ticket, User, X } from "lucide-react";
 import { ROLES } from "@pulse/shared";
 import { duration, ease, spring } from "@/lib/motion-tokens";
@@ -88,7 +88,7 @@ export function Navbar() {
               >
                 {item.label}
                 {active ? (
-                  <motion.span
+                  <m.span
                     layoutId="nav-active-bar"
                     transition={spring.snappy}
                     className="absolute inset-x-3 -bottom-px h-0.5 bg-accent-lime"
@@ -107,7 +107,7 @@ export function Navbar() {
             >
               Tiket Saya
               {pathname.startsWith("/account") ? (
-                <motion.span
+                <m.span
                   layoutId="nav-active-bar"
                   transition={spring.snappy}
                   className="absolute inset-x-3 -bottom-px h-0.5 bg-accent-lime"
@@ -184,7 +184,7 @@ export function Navbar() {
 
       <AnimatePresence>
         {mobileOpen ? (
-          <motion.nav
+          <m.nav
             aria-label="Navigasi seluler"
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -264,7 +264,7 @@ export function Navbar() {
                 </li>
               )}
             </ul>
-          </motion.nav>
+          </m.nav>
         ) : null}
       </AnimatePresence>
     </header>

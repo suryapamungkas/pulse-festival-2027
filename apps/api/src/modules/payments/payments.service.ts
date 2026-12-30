@@ -206,7 +206,6 @@ export class PaymentsService {
     let broadcastType: "sold" | "released" | null = null;
     let broadcastEventId: string | null = null;
     let broadcastSeatIds: string[] = [];
-    let broadcastSectionIds: string[] = [];
 
     // Rule 4: Process atomically with SELECT ... FOR UPDATE on booking
     await this.prisma.$transaction(async (tx) => {
@@ -271,12 +270,11 @@ export class PaymentsService {
 
       const bookingSeats = await tx.bookingSeat.findMany({
         where: { bookingId: booking.id },
-        include: { eventSeat: { select: { id: true, sectionId: true } } },
+        select: { id: true, eventSeatId: true },
       });
 
       broadcastEventId = booking.eventId;
-      broadcastSeatIds = bookingSeats.map((bs) => bs.eventSeat.id);
-      broadcastSectionIds = bookingSeats.map((bs) => bs.eventSeat.sectionId);
+      broadcastSeatIds = bookingSeats.map((bs) => bs.eventSeatId);
 
       if (isSuccess) {
         await tx.payment.update({
@@ -347,7 +345,6 @@ export class PaymentsService {
           seatIds: broadcastSeatIds,
         });
       }
-      await this.realtime.emitSectionQuotas(broadcastEventId, broadcastSectionIds);
     }
 
     return { acknowledged: true };

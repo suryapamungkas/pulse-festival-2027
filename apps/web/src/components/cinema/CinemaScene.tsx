@@ -21,7 +21,7 @@ import {
   type CinemaCameraPreset,
   type CinemaSeat3DTransform,
 } from "./cinema-geometry";
-import { CINEMA_3D_COLORS } from "./cinema-palette";
+import { CINEMA_3D_COLORS, CINEMA_CATEGORY_LABELS } from "./cinema-palette";
 import {
   resolveQualityConfig,
   stepQualityDown,
@@ -176,13 +176,6 @@ function PerfReporter({
 
   return null;
 }
-
-const CATEGORY_LABELS: Record<Category, string> = {
-  regular: "Reguler",
-  sweetbox: "Sweetbox",
-  premiere: "Premiere",
-  wheelchair: "Kursi Roda",
-};
 
 // Lazy-loaded PULSE Cinema 3D Studio Scene (PRD Sections 7, 8, 9, 10)
 export function CinemaScene({
@@ -626,7 +619,7 @@ export function CinemaScene({
               PANDANGAN KURSI (FOV 60°)
             </p>
             <p className="mt-1 font-bold text-fg">
-              {CATEGORY_LABELS[activePovTransform.seat.category]} · Baris{" "}
+              {CINEMA_CATEGORY_LABELS[activePovTransform.seat.category]} · Baris{" "}
               {activePovTransform.seat.row} Kursi {activePovTransform.seat.number}
             </p>
             <p className="mt-0.5 text-[11px] text-accent-lime">

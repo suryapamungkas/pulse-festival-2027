@@ -6,7 +6,6 @@ import {
   REALTIME_NAMESPACE,
   SEAT_STATUS,
   SOCKET_EVENTS,
-  type QuotaUpdatedPayload,
   type SeatDisplayStatus,
   type SeatHeldPayload,
   type SeatReleasedPayload,
@@ -38,31 +37,27 @@ export interface UseSeatSocketOptions {
   eventId: string | null;
   onStatusBatch?: (updates: Array<{ seatId: string; status: SeatDisplayStatus }>) => void;
   onSnapshot?: (snapshot: SeatsSnapshotPayload) => void;
-  onQuotaUpdated?: (payload: QuotaUpdatedPayload) => void;
   onConnectionChange?: (status: "connected" | "reconnecting" | "polling") => void;
   onPollFallback?: () => Promise<void>;
 }
 
-// One Socket.IO connection per tab + 75ms batching + reconnect resync + 5s polling fallback (AGENTS.md 12.4 & 10.7)
+// One Socket.IO connection per tab + 75ms batching + reconnect resync + 5s polling fallback
 export function useSeatSocket({
   eventId,
   onStatusBatch,
   onSnapshot,
-  onQuotaUpdated,
   onConnectionChange,
   onPollFallback,
 }: UseSeatSocketOptions): void {
   const callbacksRef = useRef({
     onStatusBatch,
     onSnapshot,
-    onQuotaUpdated,
     onConnectionChange,
     onPollFallback,
   });
   callbacksRef.current = {
     onStatusBatch,
     onSnapshot,
-    onQuotaUpdated,
     onConnectionChange,
     onPollFallback,
   };
@@ -145,11 +140,6 @@ export function useSeatSocket({
       callbacksRef.current.onSnapshot?.(payload);
     };
 
-    const handleQuota = (payload: QuotaUpdatedPayload) => {
-      if (payload.eventId !== eventId) return;
-      callbacksRef.current.onQuotaUpdated?.(payload);
-    };
-
     void getSharedSocketAsync().then((socket) => {
       if (disposed) return;
       attachedSocket = socket;
@@ -160,7 +150,6 @@ export function useSeatSocket({
       socket.on(SOCKET_EVENTS.SEAT_RELEASED, handleSeatReleased);
       socket.on(SOCKET_EVENTS.SEAT_SOLD, handleSeatSold);
       socket.on(SOCKET_EVENTS.SEATS_SNAPSHOT, handleSnapshot);
-      socket.on(SOCKET_EVENTS.QUOTA_UPDATED, handleQuota);
 
       if (socket.connected) {
         joinRoom();
@@ -183,7 +172,6 @@ export function useSeatSocket({
         attachedSocket.off(SOCKET_EVENTS.SEAT_RELEASED, handleSeatReleased);
         attachedSocket.off(SOCKET_EVENTS.SEAT_SOLD, handleSeatSold);
         attachedSocket.off(SOCKET_EVENTS.SEATS_SNAPSHOT, handleSnapshot);
-        attachedSocket.off(SOCKET_EVENTS.QUOTA_UPDATED, handleQuota);
       }
     };
   }, [eventId]);

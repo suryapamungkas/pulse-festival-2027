@@ -19,7 +19,6 @@ export const SEAT_STATUS = {
 } as const;
 
 export type SeatDisplayStatus = (typeof SEAT_STATUS)[keyof typeof SEAT_STATUS];
-export type DbSeatStatus = "AVAILABLE" | "SOLD" | "BLOCKED";
 
 export const BOOKING_STATUS = {
   PENDING: "PENDING",
@@ -31,16 +30,8 @@ export const BOOKING_STATUS = {
 
 export type BookingStatus = (typeof BOOKING_STATUS)[keyof typeof BOOKING_STATUS];
 
-export const PAYMENT_STATUS = {
-  PENDING: "PENDING",
-  SETTLEMENT: "SETTLEMENT",
-  DENIED: "DENIED",
-  EXPIRED: "EXPIRED",
-  CANCELLED: "CANCELLED",
-  REFUNDED: "REFUNDED",
-} as const;
-
-export type PaymentStatus = (typeof PAYMENT_STATUS)[keyof typeof PAYMENT_STATUS];
+export type PaymentStatus =
+  "PENDING" | "SETTLEMENT" | "DENIED" | "EXPIRED" | "CANCELLED" | "REFUNDED";
 
 export const ERROR_CODES = {
   VALIDATION_FAILED: "VALIDATION_FAILED",

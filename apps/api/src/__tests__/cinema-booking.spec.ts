@@ -121,7 +121,6 @@ function createBookingsHarness(opts: {
   };
   const realtimeMock = {
     emitSeatHeld: vi.fn(),
-    emitSectionQuotas: vi.fn().mockResolvedValue(undefined),
   };
   const expiryMock = {
     registerExpireHandler: vi.fn(),

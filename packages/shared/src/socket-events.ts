@@ -5,15 +5,12 @@ export const SOCKET_EVENTS = {
   SEAT_HELD: "seat:held",
   SEAT_RELEASED: "seat:released",
   SEAT_SOLD: "seat:sold",
-  QUOTA_UPDATED: "quota:updated",
   SEATS_SNAPSHOT: "seats:snapshot",
 
   // Client -> Server
   ROOM_JOIN: "room:join",
   ROOM_LEAVE: "room:leave",
 } as const;
-
-export type SocketEventName = (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];
 
 export function getEventRoom(eventId: string): string {
   return `event:${eventId}`;
@@ -34,12 +31,6 @@ export interface SeatReleasedPayload {
 export interface SeatSoldPayload {
   eventId: string;
   seatIds: string[];
-}
-
-export interface QuotaUpdatedPayload {
-  eventId: string;
-  sectionId: string;
-  remaining: number;
 }
 
 export interface SeatsSnapshotPayload {

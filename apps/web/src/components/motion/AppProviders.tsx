@@ -1,9 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { MotionConfig } from "motion/react";
+import { LazyMotion, MotionConfig } from "motion/react";
 import { useAuthStore } from "@/stores/auth-store";
 import { ToastViewport } from "@/components/ui/ToastViewport";
+
+// Load domMax animation/layout features asynchronously via dedicated split chunk
+const loadMotionFeatures = () => import("./motion-features").then((mod) => mod.default);
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const bootstrapAuth = useAuthStore((s) => s.bootstrap);
@@ -14,8 +17,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      {children}
-      <ToastViewport />
+      <LazyMotion features={loadMotionFeatures} strict>
+        {children}
+        <ToastViewport />
+      </LazyMotion>
     </MotionConfig>
   );
 }

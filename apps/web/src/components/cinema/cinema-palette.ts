@@ -1,4 +1,17 @@
-import type { Category } from "@pulse/shared";
+import type { Category, DayType } from "@pulse/shared";
+
+export const CINEMA_CATEGORY_LABELS: Record<Category, string> = {
+  regular: "Reguler",
+  sweetbox: "Sweetbox",
+  premiere: "Premiere",
+  wheelchair: "Kursi Roda",
+};
+
+export const CINEMA_DAY_TYPE_LABELS: Record<DayType, string> = {
+  mon_thu: "Senin–Kamis",
+  fri: "Jumat",
+  weekend_holiday: "Akhir Pekan / Libur",
+};
 
 // Centralized 3D Three.js material & lighting constants (PRD Sections 7 & 8).
 // Kept outside React JSX so UI components stay strictly on CSS token classes.

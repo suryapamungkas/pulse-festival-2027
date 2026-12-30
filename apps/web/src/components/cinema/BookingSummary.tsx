@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { formatRupiah, type AgeRating, type Category } from "@pulse/shared";
 import { Button } from "@/components/ui/Button";
+import { useModalDialog } from "@/components/ui/Dialog";
 
 export interface CinemaSummaryEntry {
   key: string;
@@ -65,57 +66,8 @@ export function BookingSummary({
   onCheckout,
 }: BookingSummaryProps) {
   const [sheetOpen, setSheetOpen] = React.useState(false);
-  const dialogRef = React.useRef<HTMLDialogElement>(null);
-
-  React.useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (sheetOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!sheetOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [sheetOpen]);
-
-  // Light-dismiss outside-click fallback for browsers without native dialog `closedby="any"` (Safari)
-  React.useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleClose = () => setSheetOpen(false);
-    dialog.addEventListener("close", handleClose);
-
-    if ("closedBy" in HTMLDialogElement.prototype) {
-      return () => {
-        dialog.removeEventListener("close", handleClose);
-      };
-    }
-
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) {
-        dialog.close();
-      }
-      pressedOutside = false;
-    };
-
-    dialog.addEventListener("pointerdown", onPointerDown);
-    dialog.addEventListener("pointerup", onPointerUp);
-    return () => {
-      dialog.removeEventListener("close", handleClose);
-      dialog.removeEventListener("pointerdown", onPointerDown);
-      dialog.removeEventListener("pointerup", onPointerUp);
-    };
-  }, []);
+  const closeSheet = React.useCallback(() => setSheetOpen(false), []);
+  const { dialogRef, dialogProps } = useModalDialog(sheetOpen, closeSheet, true);
 
   const handleMobileCheckoutClick = () => {
     if (selectedCount > 0 && needsAgeCheck && !ageConfirmed && !sheetOpen) {
@@ -242,8 +194,6 @@ export function BookingSummary({
     </>
   );
 
-  const closedByAttrs = { closedby: "any" } as Record<string, string>;
-
   return (
     <>
       {/* Desktop Sticky Sidebar (lg+) */}
@@ -320,7 +270,7 @@ export function BookingSummary({
         aria-labelledby="mobile-summary-title"
         data-testid="mobile-bottom-sheet-dialog"
         className="pulse-bottom-sheet"
-        {...closedByAttrs}
+        {...dialogProps}
       >
         <div className="p-4 pb-6">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden="true" />

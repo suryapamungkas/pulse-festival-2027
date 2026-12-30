@@ -4,20 +4,26 @@
   "author": "Nur Hidayat Surya Pamungkas",
   "license": "MIT",
   "private": true,
+  "sideEffects": false,
   "main": "./dist/index.js",
+  "module": "./dist/esm/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/index.js",
       "default": "./dist/index.js"
     },
     "./socket-events": {
       "types": "./dist/socket-events.d.ts",
+      "import": "./dist/esm/socket-events.js",
+      "require": "./dist/socket-events.js",
       "default": "./dist/socket-events.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.esm.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run"

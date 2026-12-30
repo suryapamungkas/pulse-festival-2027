@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { ArrowRight, UserPlus } from "lucide-react";
 import { registerSchema, type RegisterInput } from "@pulse/shared";
 import { duration, ease } from "@/lib/motion-tokens";
@@ -48,7 +48,7 @@ function RegisterFormContent() {
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center px-4 py-12">
-      <motion.div
+      <m.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: duration.base, ease: ease.outExpo }}
@@ -121,7 +121,7 @@ function RegisterFormContent() {
             Masuk di sini
           </Link>
         </p>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

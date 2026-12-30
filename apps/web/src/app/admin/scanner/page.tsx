@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { AlertTriangle, Camera, CameraOff, CheckCircle2, QrCode, XCircle } from "lucide-react";
 import {
   ERROR_CODES,
@@ -12,7 +12,7 @@ import {
 } from "@pulse/shared";
 import { apiFetch, ApiClientError } from "@/lib/api-client";
 import { spring } from "@/lib/motion-tokens";
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShell, formatAdminShowtimeLabel } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 
@@ -181,8 +181,7 @@ function ScannerContent() {
         >
           {showtimes.map((st) => (
             <option key={st.id} value={st.eventId}>
-              {st.movieTitle} ({st.ageRating}) · {st.cinemaName} · {st.studioName} · {st.dateWib}{" "}
-              {st.timeWib}
+              {formatAdminShowtimeLabel(st)}
             </option>
           ))}
         </select>
@@ -192,7 +191,7 @@ function ScannerContent() {
       <div aria-live="assertive">
         <AnimatePresence mode="wait">
           {feedback ? (
-            <motion.div
+            <m.div
               key={`${feedback.tone}-${feedback.checkedInAt ?? feedback.message}`}
               initial={{ opacity: 0, scale: 0.95, y: -8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -233,7 +232,7 @@ function ScannerContent() {
                   ) : null}
                 </div>
               </div>
-            </motion.div>
+            </m.div>
           ) : null}
         </AnimatePresence>
       </div>

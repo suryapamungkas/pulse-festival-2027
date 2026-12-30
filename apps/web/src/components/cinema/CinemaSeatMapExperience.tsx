@@ -35,6 +35,7 @@ import { useToastStore } from "@/stores/toast-store";
 import { Button } from "@/components/ui/Button";
 import { BookingSummary, type CinemaSummaryEntry } from "./BookingSummary";
 import type { CinemaCameraPreset } from "./cinema-geometry";
+import { CINEMA_CATEGORY_LABELS, CINEMA_DAY_TYPE_LABELS } from "./cinema-palette";
 import { SeatGrid2D } from "./SeatGrid2D";
 
 const CinemaScene = dynamic(() => import("./CinemaScene").then((mod) => mod.CinemaScene), {
@@ -55,19 +56,6 @@ interface CinemaSeatMapExperienceProps {
   showcaseMode?: boolean;
   showPerfHud?: boolean;
 }
-
-const CATEGORY_LABELS: Record<Category, string> = {
-  regular: "Reguler",
-  sweetbox: "Sweetbox",
-  premiere: "Premiere",
-  wheelchair: "Kursi Roda",
-};
-
-const DAY_TYPE_LABELS: Record<string, string> = {
-  mon_thu: "Senin–Kamis",
-  fri: "Jumat",
-  weekend_holiday: "Akhir Pekan / Libur",
-};
 
 export function CinemaSeatMapExperience({
   initialSnapshot,
@@ -179,7 +167,7 @@ export function CinemaSeatMapExperience({
         entries.push({
           key: seat.id,
           seatId: seat.id,
-          label: `${CATEGORY_LABELS[seat.category]} · ${seat.row}${seat.number}`,
+          label: `${CINEMA_CATEGORY_LABELS[seat.category]} · ${seat.row}${seat.number}`,
           subLabel: `Baris ${seat.row} Kursi ${seat.number}`,
           price: seat.unitPrice,
           category: seat.category,
@@ -419,7 +407,7 @@ export function CinemaSeatMapExperience({
                 {initialSnapshot.dateWib} · {initialSnapshot.timeWib}
               </span>
               <span className="text-accent-lime">
-                Tarif {DAY_TYPE_LABELS[initialSnapshot.dayType] ?? initialSnapshot.dayType}
+                Tarif {CINEMA_DAY_TYPE_LABELS[initialSnapshot.dayType] ?? initialSnapshot.dayType}
               </span>
             </p>
           </div>
@@ -523,7 +511,7 @@ export function CinemaSeatMapExperience({
                         : "border-border bg-bg-elevated text-fg-muted hover:text-fg"
                     }`}
                   >
-                    <span>{CATEGORY_LABELS[cat]}</span>
+                    <span>{CINEMA_CATEGORY_LABELS[cat]}</span>
                     <span className="text-accent-lime">
                       {formatRupiah(initialSnapshot.categoryPrices[cat])}
                       {cat === "sweetbox" ? "/psg" : ""}
@@ -589,7 +577,7 @@ export function CinemaSeatMapExperience({
                   >
                     <div>
                       <p className="font-mono text-xs uppercase tracking-widest text-accent-lime">
-                        {CATEGORY_LABELS[cat]}
+                        {CINEMA_CATEGORY_LABELS[cat]}
                       </p>
                       <p className="mt-2 font-mono text-2xl font-bold text-fg">
                         {formatRupiah(initialSnapshot.categoryPrices[cat])}

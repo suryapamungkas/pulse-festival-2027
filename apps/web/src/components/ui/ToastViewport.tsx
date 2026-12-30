@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { spring } from "@/lib/motion-tokens";
 import { useToastStore, type ToastVariant } from "@/stores/toast-store";
@@ -37,7 +37,7 @@ export function ToastViewport() {
     >
       <AnimatePresence mode="popLayout">
         {toasts.map((toast) => (
-          <motion.div
+          <m.div
             key={toast.id}
             layout
             initial={{ opacity: 0, y: 24, scale: 0.94 }}
@@ -62,7 +62,7 @@ export function ToastViewport() {
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
-          </motion.div>
+          </m.div>
         ))}
       </AnimatePresence>
     </div>

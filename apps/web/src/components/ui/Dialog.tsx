@@ -18,18 +18,15 @@ export interface DialogProps {
 // - NO redundant role="dialog" or aria-modal
 // - Resets dialog.returnValue = '' on close to prevent stale values
 // - Uses closedby="any" + pointerdown/pointerup outside-rect fallback for browsers lacking closedby
-export function Dialog({
-  open,
-  onClose,
-  title,
-  description,
-  fullscreen = false,
+export function useModalDialog(
+  open: boolean,
+  onClose: () => void,
   lightDismiss = true,
-  children,
-}: DialogProps) {
+): {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  dialogProps: Record<string, unknown>;
+} {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
-  const titleId = React.useId();
-  const descId = React.useId();
   const pressedOutsideRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -68,8 +65,43 @@ export function Dialog({
     );
   };
 
-  // Spread newly shipped `closedby` attribute cleanly without breaking TS types
-  const nativeAttrs = lightDismiss ? ({ closedby: "any" } as Record<string, string>) : {};
+  const dialogProps: Record<string, unknown> = {
+    onPointerDown: (e: React.PointerEvent<HTMLDialogElement>) => {
+      if (!lightDismiss || typeof window === "undefined") return;
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        pressedOutsideRef.current = isPointerOutside(e);
+      }
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLDialogElement>) => {
+      if (!lightDismiss || typeof window === "undefined") return;
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        if (pressedOutsideRef.current && isPointerOutside(e)) {
+          dialogRef.current?.close();
+        }
+        pressedOutsideRef.current = false;
+      }
+    },
+  };
+
+  if (lightDismiss) {
+    dialogProps.closedby = "any";
+  }
+
+  return { dialogRef, dialogProps };
+}
+
+export function Dialog({
+  open,
+  onClose,
+  title,
+  description,
+  fullscreen = false,
+  lightDismiss = true,
+  children,
+}: DialogProps) {
+  const titleId = React.useId();
+  const descId = React.useId();
+  const { dialogRef, dialogProps } = useModalDialog(open, onClose, lightDismiss);
 
   return (
     <dialog
@@ -77,22 +109,7 @@ export function Dialog({
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       className={fullscreen ? "pulse-dialog-fullscreen" : "pulse-dialog"}
-      onPointerDown={(e) => {
-        if (!lightDismiss || typeof window === "undefined") return;
-        if (!("closedBy" in HTMLDialogElement.prototype)) {
-          pressedOutsideRef.current = isPointerOutside(e);
-        }
-      }}
-      onPointerUp={(e) => {
-        if (!lightDismiss || typeof window === "undefined") return;
-        if (!("closedBy" in HTMLDialogElement.prototype)) {
-          if (pressedOutsideRef.current && isPointerOutside(e)) {
-            dialogRef.current?.close();
-          }
-          pressedOutsideRef.current = false;
-        }
-      }}
-      {...nativeAttrs}
+      {...dialogProps}
     >
       {fullscreen ? (
         <div className="relative flex h-full w-full flex-col items-center justify-center p-6">

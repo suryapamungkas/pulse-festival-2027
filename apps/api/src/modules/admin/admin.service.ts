@@ -60,20 +60,30 @@ export class AdminService {
     });
 
     const eventIds = showtimes.map((st) => st.eventId);
-    const seatRows =
+    const [sectionsRaw, groupedSeats] =
       eventIds.length > 0
-        ? await this.prisma.eventSeat.findMany({
-            where: { section: { eventId: { in: eventIds } } },
-            select: { status: true, section: { select: { eventId: true } } },
-          })
-        : [];
+        ? await Promise.all([
+            this.prisma.section.findMany({
+              where: { eventId: { in: eventIds } },
+              select: { id: true, eventId: true },
+            }),
+            this.prisma.eventSeat.groupBy({
+              by: ["sectionId", "status"],
+              where: { section: { eventId: { in: eventIds } } },
+              _count: { _all: true },
+            }),
+          ])
+        : [[], []];
 
+    const sectionToEvent = new Map(sectionsRaw.map((sec) => [sec.id, sec.eventId]));
     const seatStats = new Map<string, { total: number; sold: number }>();
-    for (const seat of seatRows) {
-      const evId = seat.section.eventId;
+    for (const group of groupedSeats) {
+      const evId = sectionToEvent.get(group.sectionId);
+      if (!evId) continue;
       const bucket = seatStats.get(evId) ?? { total: 0, sold: 0 };
-      bucket.total += 1;
-      if (seat.status === SeatStatus.SOLD) bucket.sold += 1;
+      const count = group._count._all;
+      bucket.total += count;
+      if (group.status === SeatStatus.SOLD) bucket.sold += count;
       seatStats.set(evId, bucket);
     }
 

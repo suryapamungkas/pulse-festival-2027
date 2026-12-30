@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -294,7 +294,7 @@ export default function CheckoutPage() {
       </ol>
 
       {booking.status === BOOKING_STATUS.PAID ? (
-        <motion.div
+        <m.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: duration.base, ease: ease.outExpo }}
@@ -324,7 +324,7 @@ export default function CheckoutPage() {
               Kembali ke Beranda
             </Link>
           </div>
-        </motion.div>
+        </m.div>
       ) : booking.status !== BOOKING_STATUS.PENDING ? (
         <div className="mt-8 border border-danger/50 bg-bg-elevated p-8 text-center">
           <AlertTriangle className="mx-auto h-12 w-12 text-warning" aria-hidden="true" />

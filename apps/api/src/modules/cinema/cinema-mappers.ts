@@ -9,6 +9,7 @@ import {
 import type {
   AgeRating,
   Category,
+  CinemaPricingRuleDto,
   CinemaSeatStatus,
   City,
   DayType,
@@ -72,4 +73,20 @@ export function mapCinemaSeatDisplayStatus(
   if (dbStatus === SeatStatus.BLOCKED) return "disabled";
   if (isHeld) return "locked";
   return "available";
+}
+
+export function mapPrismaPricingRules(
+  rows: ReadonlyArray<{
+    city: PrismaCity;
+    category: PrismaCinemaSeatCategory;
+    dayType: PrismaDayType;
+    price: number;
+  }>,
+): CinemaPricingRuleDto[] {
+  return rows.map((r) => ({
+    city: mapPrismaCity(r.city),
+    category: mapPrismaCategory(r.category),
+    dayType: mapPrismaDayType(r.dayType),
+    price: r.price,
+  }));
 }

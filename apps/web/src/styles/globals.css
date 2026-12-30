@@ -175,14 +175,6 @@ dialog.pulse-bottom-sheet::backdrop {
   background-size: 4px 4px;
 }
 
-/* Brutalist hairline grid background */
-.pulse-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(245, 245, 247, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(245, 245, 247, 0.04) 1px, transparent 1px);
-  background-size: 64px 64px;
-}
-
 /* 3D ticket card flip + holographic shimmer */
 .ticket-scene {
   perspective: 1200px;

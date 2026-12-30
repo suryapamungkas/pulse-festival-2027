@@ -1,19 +1,8 @@
 "use client";
 
 import * as React from "react";
-import {
-  formatRupiah,
-  type Category,
-  type CinemaShowtimeSeatDto,
-  type SeatViewingComfort,
-} from "@pulse/shared";
-
-const CATEGORY_LABELS: Record<Category, string> = {
-  regular: "Reguler",
-  sweetbox: "Sweetbox",
-  premiere: "Premiere",
-  wheelchair: "Kursi Roda",
-};
+import { formatRupiah, type CinemaShowtimeSeatDto, type SeatViewingComfort } from "@pulse/shared";
+import { CINEMA_CATEGORY_LABELS } from "./cinema-palette";
 
 function resolveStatusLabel(seat: CinemaShowtimeSeatDto, isSelected: boolean): string {
   if (isSelected) return "Dipilih";
@@ -61,7 +50,7 @@ export function SeatTooltip({
       >
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="font-bold uppercase text-accent-lime">
-            {CATEGORY_LABELS[seat.category]}
+            {CINEMA_CATEGORY_LABELS[seat.category]}
             {seat.pairId ? ` (${seat.pairId})` : ""}
           </span>
           <span className="text-fg">
@@ -96,7 +85,7 @@ export function SeatTooltip({
     >
       <div className="flex items-center gap-2">
         <p className="font-bold uppercase text-accent-lime">
-          {CATEGORY_LABELS[seat.category]}
+          {CINEMA_CATEGORY_LABELS[seat.category]}
           {seat.pairId ? ` (${seat.pairId})` : ""}
         </p>
         <span
