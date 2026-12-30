@@ -2,7 +2,7 @@
 
 ## Context
 
-PULSE Festival 2027 allows up to 6 seats per booking across 2,040+ real-time seats with high burst contention. Relying purely on client checks or non-atomic read-then-write DB queries leads to race conditions, partial holds, or double-sold seats.
+PULSE CINEMA allows up to 6 seats per showtime booking across 4,360 real-time auditorium seats (4 cinemas, 8 studios, 32 showtimes) with high burst contention on premiere releases. Relying purely on client checks or non-atomic read-then-write DB queries leads to race conditions, partial holds, or double-sold seats.
 
 ## Decision
 
@@ -16,5 +16,5 @@ Implement a 3-layer concurrency defense:
 
 ## Consequences
 
-- Zero double-bookings verified under 500 parallel requests (`Scenario A`), overlapping multi-seat requests (`Scenario B`), duplicate webhooks (`Scenario C`), parallel QR check-ins (`Scenario D`), and Redis outage (`Scenario E`).
+- Zero double-bookings verified under 500 parallel showtime seat hold requests (`Scenario A`), overlapping multi-seat requests (`Scenario B`), duplicate Midtrans webhooks (`Scenario C`), parallel studio QR check-ins (`Scenario D`), and Redis outage (`Scenario E`).
 - Any DB write failure after Redis hold runs guaranteed `try/finally` Lua compensation so no orphaned locks persist.

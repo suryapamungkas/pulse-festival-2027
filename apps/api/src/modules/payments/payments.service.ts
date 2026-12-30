@@ -41,7 +41,7 @@ export class PaymentsService {
           items: [
             {
               id: existingByKey.bookingId,
-              name: "PULSE Festival Ticket",
+              name: "PULSE Cinema Ticket",
               price: existingByKey.grossAmount,
               quantity: 1,
             },

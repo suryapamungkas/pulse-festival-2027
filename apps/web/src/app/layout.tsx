@@ -47,7 +47,7 @@ export const metadata: Metadata = {
     title: "PULSE CINEMA — Studio 3D Interaktif",
     description:
       "Surabaya & Jakarta · Pilih kursi di Studio 3D, cek pandangan langsung ke layar, dan pesan tiket bioskop real-time.",
-    images: [{ url: "/images/event-banner.jpg", width: 1280, height: 720 }],
+    images: [{ url: "/images/poster-lentera-langit.jpg", width: 1280, height: 720 }],
     locale: "id_ID",
     type: "website",
   },

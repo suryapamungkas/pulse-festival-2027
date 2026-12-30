@@ -119,7 +119,7 @@ describe("Mandatory Concurrency Suite (AGENTS.md 16.2 A–E)", () => {
         genre: "Sci-Fi",
         durationMinutes: 120,
         ageRating: AgeRating.R13,
-        posterUrl: "/images/event-banner.jpg",
+        posterUrl: "/images/poster-lentera-langit.jpg",
         releaseYear: 2027,
       },
     });

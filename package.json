@@ -1,7 +1,7 @@
 {
   "name": "pulse-festival-2027",
   "version": "1.0.0",
-  "description": "PULSE Festival 2027 — Full-stack nocturnal neon-brutalist concert festival platform with 2D/3D seat map, atomic Redis/Postgres seat locking, real-time Socket.IO, Midtrans Sandbox, and HMAC-SHA256 QR ticketing.",
+  "description": "PULSE CINEMA — Full-stack interactive 3D cinema studio seat booking platform with Three.js/R3F auditorium & FOV 60° seat POV, atomic Redis/Postgres seat locking, real-time Socket.IO, Midtrans Sandbox, and HMAC-SHA256 QR studio ticketing.",
   "author": "Nur Hidayat Surya Pamungkas",
   "license": "MIT",
   "private": true,

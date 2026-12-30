@@ -98,7 +98,7 @@ const CINEMA_MOVIES: ReadonlyArray<{
     genre: "Animasi · Keluarga",
     durationMinutes: 108,
     ageRating: PrismaAgeRating.SU,
-    posterUrl: "/images/event-banner.jpg",
+    posterUrl: "/images/poster-lentera-langit.jpg",
     releaseYear: 2027,
   },
   {
@@ -109,7 +109,7 @@ const CINEMA_MOVIES: ReadonlyArray<{
     genre: "Sci-Fi · Drama",
     durationMinutes: 124,
     ageRating: PrismaAgeRating.R13,
-    posterUrl: "/images/venue-stage.jpg",
+    posterUrl: "/images/poster-frekuensi-senja.jpg",
     releaseYear: 2027,
   },
   {
@@ -120,7 +120,7 @@ const CINEMA_MOVIES: ReadonlyArray<{
     genre: "Thriller · Misteri",
     durationMinutes: 132,
     ageRating: PrismaAgeRating.D17,
-    posterUrl: "/images/artist-sora-void.jpg",
+    posterUrl: "/images/poster-nocturne-garis-merah.jpg",
     releaseYear: 2027,
   },
   {
@@ -131,7 +131,7 @@ const CINEMA_MOVIES: ReadonlyArray<{
     genre: "Neo-Noir · Psikologis",
     durationMinutes: 138,
     ageRating: PrismaAgeRating.D21,
-    posterUrl: "/images/artist-kira-vex.jpg",
+    posterUrl: "/images/poster-monolit-tengah-malam.jpg",
     releaseYear: 2027,
   },
 ];

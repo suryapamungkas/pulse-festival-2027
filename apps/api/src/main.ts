@@ -55,10 +55,7 @@ async function bootstrap() {
   app.setGlobalPrefix(API_PREFIX.replace(/^\//, ""));
 
   await app.listen(env.PORT, "0.0.0.0");
-  logger.info(
-    { port: env.PORT, prefix: API_PREFIX, allowedOrigins },
-    "PULSE Festival API listening",
-  );
+  logger.info({ port: env.PORT, prefix: API_PREFIX, allowedOrigins }, "PULSE Cinema API listening");
 }
 
 void bootstrap();
